@@ -125,10 +125,11 @@ const ULTRA = {
       camadas: { sujeira: { altura: 0.25, forca: 0.35 }, variacao: 0.06 } });
   },
   macaco: (P, alto) => {
-    const K = UA.primata(P, alto, { esc: 0.35, corMao: 'pele' }); UA.cabecaPrimata(K, P, { focinho: 0.7 });
+    const K = UA.primata(P, alto, { esc: 0.35, corMao: 'pele' }); UA.cabecaPrimata(K, P, { focinho: 0.7, corTesta: 'testa', bochechas: true });
     UA.pescoco(K, K.J.pescoco, K.J.cabeca, 0.06, 0.055, 0.95, { n: 2, k: 0.03 }); UA.caudaFina(K, P, [0, 0.4, 0.6]);
     return fim(K, { celula: 0.01,
-      cores: { base: '#3f3129', dorso: '#2e231c', ventre: '#d8c3a0', escuro: '#1f1712', nariz: '#3a2a20', rosto: '#ecd2b4', pele: '#33261d', sujeira: '#4a3c30' }, // 1.8.4: mais contraste com o chão
+      // 1.8.4b: cores do macaco-vervet de verdade (corpo cinza-oliva, barriga branca, rosto preto com faixa e costeletas brancas): aparece bem no chão e nas árvores
+      cores: { base: '#7b786a', dorso: '#5d5b4f', ventre: '#efe9da', escuro: '#1f1a16', nariz: '#1a1615', rosto: '#2a2421', testa: '#f3eee2', pele: '#2c2622', sujeira: '#5d5444' },
       camadas: { dorso: { forca: 0.45 }, sujeira: { altura: 0.06, forca: 0.3 }, variacao: 0.06 } });
   },
   gorila: (P, alto) => {
@@ -377,5 +378,7 @@ function humanoUltra() {
   return { celula: 0.012, corNitida: 0.4, ossos: K.ossos, formas: K.formas, extras: K.extras, cores: {}, camadas: { sujeira: { altura: 0.1, forca: 0.3 }, variacao: 0.03 }, variantes };
 }
 M.humano = human();
+// 1.8.4b: estilo do gráfico único (padrão em src/render/sdf.js: cabeça 1,15, olhos 1,3, pernas 1,08); o macaco fica 1,4x maior para ser visto
+M.macaco.estilo = { escala: 1.4 };
 for (const [k, v] of Object.entries(M)) writeFileSync(`src/content/modelos/${k}.json`, JSON.stringify(v, null, 1));
 console.log('modelos:', Object.keys(M).map(k => `${k}(${M[k].formas.length} formas, ${M[k].ossos.length} ossos)`).join(', '));

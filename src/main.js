@@ -96,8 +96,8 @@ class Game {
     this.lowT = this.fps < 22 ? this.lowT + dt : Math.max(0, this.lowT - dt * 0.5);
     if (this.lowT < 6) return; this.lowT = 0; this.fps = 30;
     if (this.pxs > 0.75) { this.pxs = Math.max(0.6, this.pxs - 0.2); this.world.setPixelScale(this.pxs); this.ui.toast('Jogo lento: resolução reduzida um pouco.', 'ruim'); }
-    else if (s.settings.quality === 'ultra') { this.pxs = 1; this.world.pxScale = 1; this.setQuality('alto'); this.ui.toast('Jogo lento: gráfico mudado de Ultra para Alto. Dá para voltar em Menu > Configurações.', 'ruim'); }
-    else if (s.settings.quality === 'alto') { this.pxs = 1; this.world.pxScale = 1; this.setQuality('baixo'); this.ui.toast('Jogo lento: gráfico mudado para Baixo. Dá para voltar em Menu > Configurações.', 'ruim'); }
+    else if (s.settings.quality === 'ultra') { this.pxs = 1; this.world.pxScale = 1; this.setQuality('alto'); this.ui.toast('Jogo lento: perfil do gráfico mudado de Máximo para Equilibrado. Dá para voltar em Menu > Configurações.', 'ruim'); }
+    else if (s.settings.quality === 'alto') { this.pxs = 1; this.world.pxScale = 1; this.setQuality('baixo'); this.ui.toast('Jogo lento: perfil do gráfico mudado para Leve. Dá para voltar em Menu > Configurações.', 'ruim'); }
   }
   // ---------- desfazer (última construção, até 60 s) ----------
   snapshot(label) { try { this.undoInfo = { data: JSON.stringify(serialize(this.state)), at: Date.now(), label: label || 'construção' }; } catch (e) { this.undoInfo = null; } }

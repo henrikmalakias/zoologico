@@ -5,7 +5,8 @@ import { cacheGet, cacheSet } from '../save/save.js';
 import { poseDe } from './models.js';
 const SPECS = import.meta.glob('../content/modelos/*.json', { eager: true, import: 'default' });
 export const GEN = 'g4'; // 1.8.2: malha própria do Ultra (chave especie:variante:u)
-export const GENU = 'u5'; // 1.8.4: só as malhas do Ultra mudaram (juba, gorila, macaco, funcionários); o Alto continua no cache g4
+export const GENU = 'u6'; // 1.8.4b: gráfico único (cabeça, olhos e pernas no estilo novo); chave :u = Equilibrado/Máximo, :l = Leve (célula maior)
+export const LOD_LEVE = 1.6;
 export const spec = id => SPECS[`../content/modelos/${id}.json`];
 export class ModelLibrary {
   constructor(onReady) {
@@ -16,17 +17,17 @@ export class ModelLibrary {
   get(key) { return this.tpl.get(key) || null; }
   request(key) {
     if (this.tpl.has(key) || this.pending.has(key)) return;
-    const [id, variant, u] = key.split(':'); const sp = spec(id); if (!sp) return; const ultra = u === 'u';
+    const [id, variant, u] = key.split(':'); const sp = spec(id); if (!sp) return; const ultra = u === 'u' || u === 'l', lod = u === 'l' ? LOD_LEVE : 1;
     this.pending.add(key);
     const ck = `${key}:${sp.versao}:${ultra ? GENU : GEN}`;
-    const job = { key, ck, spec: sp, variant, ultra };
+    const job = { key, ck, spec: sp, variant, ultra, lod };
     cacheGet(ck).then(m => { if (m && m.position) this.finish(key, m); else { this.queue.push(job); this.next(); } }).catch(() => { this.queue.push(job); this.next(); });
   }
   next() {
     if (this.busy || !this.queue.length) return;
     const job = this.queue.shift(); this.busy = job;
-    if (this.worker) this.worker.postMessage({ key: job.key, spec: job.spec, variant: job.variant, ultra: job.ultra });
-    else setTimeout(() => { try { this.done({ key: job.key, m: buildMesh(job.spec, job.variant, { ultra: job.ultra }) }); } catch (e) { this.done({ key: job.key, error: String(e) }); } }, 30);
+    if (this.worker) this.worker.postMessage({ key: job.key, spec: job.spec, variant: job.variant, ultra: job.ultra, lod: job.lod });
+    else setTimeout(() => { try { this.done({ key: job.key, m: buildMesh(job.spec, job.variant, { ultra: job.ultra, lod: job.lod }) }); } catch (e) { this.done({ key: job.key, error: String(e) }); } }, 30);
   }
   done({ key, m, error }) {
     const job = this.busy; this.busy = false;
@@ -35,7 +36,7 @@ export class ModelLibrary {
   }
   finish(key, m) {
     const id = key.split(':')[0];
-    this.tpl.set(key, makeTemplate(m, { rough: spec(id)?.aspereza ?? (id === 'elefante' || id === 'rinoceronte' || id === 'hipopotamo' ? 0.95 : id === 'tartaruga' ? 0.7 : id === 'humano' ? 0.8 : 0.86) }));
+    this.tpl.set(key, makeTemplate(m, { brilho: /:[ul]$/.test(key), rough: spec(id)?.aspereza ?? (id === 'elefante' || id === 'rinoceronte' || id === 'hipopotamo' ? 0.95 : id === 'tartaruga' ? 0.7 : id === 'humano' ? 0.8 : 0.86) }));
     this.pending.delete(key); this.onReady?.(key);
   }
   get loading() { return this.pending.size; }

@@ -6,13 +6,14 @@ import { tocaCenter, tocaAltura } from '../sim/tocas.js';
 import { ModelLibrary, animateSDFAnimal, animateSDFHuman, spec as modelSpec } from './library.js';
 import { animateUltraAnimal, animateUltraHuman } from './animUltra.js';
 import { instance as sdfInstance } from './sdfThree.js';
+import { estilo } from './sdf.js';
 let LIB = null; export const library = () => (LIB ||= new ModelLibrary());
 import { content } from '../content/registry.js';
 import { MAP, TILE, HALF, idx, inMap, tileToWorld, AREAS, CW, heightAt, walkY, WATER_Y, bridgeTiles, isPathT, isPath, DIR_ROT } from '../sim/grid.js';
 import { edges } from '../sim/habshape.js';
 import { DRAFT, speedOf } from '../sim/animals.js';
 import { hourOf } from '../sim/util.js';
-import { UltraSky, loadTerrainArrays, terrainData, fillTerrainData, terrainMaterial, waterNormalTexture, Grass, addFur, addSkinDetail, gradeMaterial, mudMaterial } from './ultra.js';
+import { RIM, SAT, UltraSky, loadTerrainArrays, terrainData, fillTerrainData, terrainMaterial, waterNormalTexture, Grass, addFur, addSkinDetail, gradeMaterial, mudMaterial } from './ultra.js';
 // 1.7.2e: giro suave (menor arco, com velocidade máxima em rad/s) para animais, equipe e veículos não virarem de uma vez
 const giro = (cur, alvo, dt, taxa) => { if (cur === undefined) return alvo; const d = ((alvo - cur + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, m = taxa * dt; return Math.abs(d) <= m ? alvo : cur + Math.sign(d) * m; };
 const suave = f => f * f * (3 - 2 * f);
@@ -24,6 +25,19 @@ const stoneWall = () => { const c = document.createElement('canvas'); c.width = 
   g.fillStyle = '#cfc8bb'; g.fillRect(0, 0, 128, 128);
   for (let r = 0; r < 6; r++) { const y = r * 21.3, off = r % 2 ? 0 : 32; for (let x = -64; x < 128; x += 64) { const v = 205 + ((r * 7 + x) % 5) * 9; g.fillStyle = `rgb(${v},${v - 6},${v - 16})`; g.fillRect(x + off + 2, y + 2, 60, 18); } }
   g.strokeStyle = 'rgba(70,60,48,0.35)'; g.lineWidth = 2; for (let r = 0; r <= 6; r++) { g.beginPath(); g.moveTo(0, r * 21.3); g.lineTo(128, r * 21.3); g.stroke(); } return c; };
+// 1.8.4b: tom do gráfico único, aplicado dentro de cada material (sem passada extra de tela): curva neutra (não apaga a cor
+// como o ACES), cor um pouco mais viva e levemente quente, como nos jogos de zoológico infantojuvenis
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+  'vec3 CustomToneMapping( vec3 color ) { vec3 c = NeutralToneMapping( color ); float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = mix( vec3( l ), c, 1.1 ) * vec3( 1.025, 1.0, 0.965 ); return clamp( c, 0.0, 1.0 ); }');
+const EXPO = 0.95; // 1.8.4b: o tom neutro clareia mais que o ACES
+const PERFIL = { baixo: 'leve', alto: 'equilibrado', ultra: 'maximo' };
+// sombra de contato: disco escuro e macio no chão (textura gerada), um por animal/funcionário, numa malha instanciada só
+function sombraContato(sc) {
+  const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+  gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  const tex = new THREE.CanvasTexture(c), mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: '#1a140c' });
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, 700); m.count = 0; m.frustumCulled = false; m.renderOrder = 1; m.userData.tex = tex; sc.add(m); return m;
+}
 const SKY = { night: C3('#0d1a33'), dawn: C3('#e9a36a'), day: C3('#8fc6ea') };
 const VCOLS = ['#d64545', '#3a7bd5', '#f2c230', '#4caf50', '#9c27b0', '#ff8a3d', '#e0e0e0', '#26a69a'];
 
@@ -37,6 +51,13 @@ function lamaMaterial(tpl, near, nivel) {
 }
 // funcionário no Ultra: 2 aparências por função (pele e cabelo), escolhidas pelo id
 const pessoaU = (st) => { const H = modelSpec('humano'), v = st.role + ((st.id * 7 + 3) % 2 ? '2' : ''); return H?.ultra?.variantes?.[v] ? 'humano:' + v + ':u' : H?.ultra?.variantes?.[st.role] ? 'humano:' + st.role + ':u' : null; };
+// 1.8.4b: prepara o modelo do estilo novo (cor viva + luz de borda em todos os perfis; pelo e pele fina fora do Leve)
+function pegada(tpl) { const g = tpl.children[0].geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; tpl.userData.pegada = [b.max.x - b.min.x, b.max.z - b.min.z, (b.max.z + b.min.z) / 2]; }
+function prepAnimal(tpl, sp, S, ultra) {
+  const U = tpl.userData, B = tpl.children[0].material; U.estilo = true; gradeMaterial(B); U.baseMat = B; pegada(tpl);
+  if (ultra) { U.ultra = true; addFur(tpl, sp, S); addSkinDetail(tpl, sp, S); U.skinMat = tpl.children[0].material; U.farMat = gradeMaterial(B.clone()); tpl.children[0].material = B; }
+  else U.skinMat = U.farMat = B;
+}
 function wetMaterial(tpl, near) {
   const key = near ? 'wetNear' : 'wetFar', U = tpl.userData; if (U[key]) return U[key];
   const src = near ? U.skinMat : U.farMat, m = src.clone();
@@ -47,19 +68,24 @@ function wetMaterial(tpl, near) {
 export class World {
   constructor(container, quality) { this.container = container; this.build(quality); }
   build(q) {
-    this.q = q; this.hi = q !== 'baixo'; this.ultra = q === 'ultra'; this.kit = new Kit(q);
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: this.hi, powerPreference: this.hi ? 'high-performance' : 'low-power' });
+    // 1.8.4b: gráfico único com 3 perfis de desempenho (o save continua guardando baixo/alto/ultra):
+    // Leve (baixo) = animais e funcionários do estilo novo com malha mais leve, sem sombra do sol, céu simples;
+    // Equilibrado (alto) = céu 360°, terreno com textura, capim e pelo mais curto; Máximo (ultra) = tudo.
+    this.q = q; this.perfil = PERFIL[q] || 'leve'; this.leve = this.perfil === 'leve'; this.max = this.perfil === 'maximo';
+    this.hi = true; this.ultra = !this.leve; this.kit = new Kit(this.leve ? 'alto' : 'ultra');
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: !this.leve, powerPreference: this.leve ? 'low-power' : 'high-performance' });
     r.setPixelRatio(this.pixelRatio() * (this.pxScale ?? 1));
     r.setSize(this.container.clientWidth, this.container.clientHeight);
-    if (this.hi) { r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = this.ultra ? 0.92 : 1.05; }
+    r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = this.ultra ? 0.92 : 1.05; // 1.8.4b: tom do estilo novo (ver TOM)
+    if (!this.leve) { r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; }
     this.container.prepend(r.domElement); r.domElement.className = 'gl';
     const sc = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, this.container.clientWidth / this.container.clientHeight, 0.3, this.ultra ? 900 : 600);
     this.hemi = new THREE.HemisphereLight('#cfe8ff', '#5a6b3a', 0.9); sc.add(this.hemi);
     this.sun = new THREE.DirectionalLight('#fff3dd', 2.0); sc.add(this.sun); sc.add(this.sun.target);
     if (this.hi) {
-      const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(2048, 2048);
-      Object.assign(s.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 300 }); s.bias = -0.0005; s.normalBias = 0.04; if (this.ultra) s.radius = 3;
+      const s = this.sun.shadow; this.sun.castShadow = !this.leve; s.mapSize.set(this.max ? 2048 : 1024, this.max ? 2048 : 1024);
+      Object.assign(s.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 300 }); s.bias = -0.0005; s.normalBias = 0.04; if (this.ultra) s.radius = this.max ? 3 : 2;
       sc.fog = new THREE.Fog('#8fc6ea', 120, 330);
       const pm = new THREE.PMREMGenerator(r); const envScene = new THREE.Scene();
       const sky = new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true }));
@@ -71,15 +97,18 @@ export class World {
       sc.fog = new THREE.Fog('#c4d6e6', 160, 520); this.sun.shadow.camera.far = 400;
       fetch('./ultra/meta.json').then(r => r.json()).then(meta => { if (this.renderer !== r) return; this.usky = new UltraSky(r, sc, meta); }).catch(e => console.warn('céu', e));
       loadTerrainArrays().then(arr => { if (this.renderer !== r) { arr.cor.dispose(); arr.nor.dispose(); return; } this.tarr = arr; this.tdata = terrainData(); if (this._s) fillTerrainData(this.tdata, this._s); this.ground.material = terrainMaterial(arr, this.tdata); }).catch(e => console.warn('terreno', e));
-      this.grass = new Grass(sc);
+      this.grass = new Grass(sc, this.max ? 28000 : 9000, this.max ? 21 : 14);
     }
     // terreno
-    this.ppt = this.hi ? 16 : 4;
+    this.ppt = this.leve ? 12 : 16;
     this.tc = document.createElement('canvas'); this.tc.width = this.tc.height = MAP * this.ppt; this.tg = this.tc.getContext('2d');
     this.ttex = new THREE.CanvasTexture(this.tc); this.ttex.colorSpace = THREE.SRGBColorSpace; this.ttex.anisotropy = this.hi ? 8 : 1;
     const tg = new THREE.PlaneGeometry(MAP * TILE, MAP * TILE, MAP, MAP); tg.rotateX(-Math.PI / 2);
     this.ground = new THREE.Mesh(tg, this.hi ? new THREE.MeshStandardMaterial({ map: this.ttex, roughness: 0.95 }) : new THREE.MeshLambertMaterial({ map: this.ttex }));
-    this.ground.receiveShadow = this.hi; sc.add(this.ground);
+    // 1.8.4b: no Leve o chão pintado puxa para o capim seco/terra do terreno com textura (mesma cara dos outros perfis)
+    if (this.leve) this.ground.material.onBeforeCompile = s2 => { s2.fragmentShader = s2.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float lumC = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(lumC), diffuseColor.rgb, 0.5) * vec3(1.32, 1.08, 0.6); }'); };
+    this.ground.receiveShadow = !this.leve; sc.add(this.ground);
+    this.blobs = sombraContato(sc); // 1.8.4b: sombra macia embaixo de cada animal e funcionário (todos os perfis)
     // chão distante: 4 faixas em volta do mapa (não cobre lagos e fossos)
     const fm = this.kit.mat('#55703a'), E = MAP * TILE / 2, W2 = 450;
     for (const [w, d, x, z] of [[2 * W2, W2 - E, 0, -(E + (W2 - E) / 2)], [2 * W2, W2 - E, 0, E + (W2 - E) / 2], [W2 - E, 2 * E, -(E + (W2 - E) / 2), 0], [W2 - E, 2 * E, E + (W2 - E) / 2, 0]]) {
@@ -120,11 +149,11 @@ export class World {
     this.renderer.forceContextLoss?.(); this.renderer.dispose(); this.renderer.domElement.remove(); // libera a memória da GPU do contexto antigo
     this.kit.lamp?.dispose(); this.kit.dispose(); this.ttex.dispose(); // 1.7.2d: estas três chamadas estavam dentro do comentário da linha acima
     this.glassMat?.dispose(); this.waterMat?.dispose(); this.ground?.material?.dispose?.();
-    this.usky?.dispose(); this.grass?.dispose(); this.tarr?.cor.dispose(); this.tarr?.nor.dispose(); this.tdata?.dispose(); this.waterMat.normalMap?.dispose(); this.lakeMat?.dispose(); this.lakeMat = null;
+    this.blobs?.userData.tex.dispose(); this.blobs?.material.dispose(); this.usky?.dispose(); this.grass?.dispose(); this.tarr?.cor.dispose(); this.tarr?.nor.dispose(); this.tdata?.dispose(); this.waterMat.normalMap?.dispose(); this.lakeMat?.dispose(); this.lakeMat = null;
     this.usky = this.grass = this.tarr = this.tdata = null; this.obraView?.dispose();
     this.scene.traverse(o => { if (o.isInstancedMesh || o === this.ground || o.userData?.merged) o.geometry.dispose(); });
   }
-  pixelRatio() { return this.hi ? Math.min(devicePixelRatio, this.eco ? 1.5 : 2) : Math.min(devicePixelRatio, 1); }
+  pixelRatio() { return this.leve ? Math.min(devicePixelRatio, this.eco ? 1 : 1.25) : Math.min(devicePixelRatio, this.eco || !this.max ? 1.5 : 2); }
   setEco(on) { if (!!on === !!this.eco) return; this.eco = !!on; this.renderer.setPixelRatio(this.pixelRatio() * (this.pxScale ?? 1)); this.resize(); }
   setPixelScale(k) { this.pxScale = k; this.renderer.setPixelRatio(this.pixelRatio() * k); this.resize(); }
   resize() { const w = this.container.clientWidth, h = this.container.clientHeight; this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
@@ -407,10 +436,11 @@ export class World {
     const L = this.hi ? library() : null, seen = new Set();
     // 1.7.2e: animal sedado sendo carregado sobe na carroceria em vez de aparecer lá de repente
     const carga = new Map(); for (const st of s.staff) { const t = st.task; if (t && t.phase === 'load' && t.work0 > 0) carga.set(t.target, { id: st.id, f: suave(1 - Math.min(1, Math.max(0, t.work) / t.work0)) }); }
+    const BL = []; // 1.8.4b: sombras de contato [x, y, z, giro, largura, comprimento, deslocamento]
     for (const a of s.animals) {
       if (!C.species[a.sp] || a.internado) continue; seen.add(a.id); // internado: está dentro da Clínica veterinária
-      const vkey = (a.sp === 'leao' || a.sp === 'gorila' || C.species[a.sp].dimorfismo ? a.sp + ':' + a.sex : a.sp + ':F') + (this.ultra ? ':u' : ''); // 1.8.2: Ultra com malha própria
-      let tpl = null; if (L) { L.request(vkey); tpl = L.get(vkey); if (tpl && this.ultra && !tpl.userData.ultra) { tpl.userData.ultra = true; tpl.userData.baseMat = tpl.children[0].material; addFur(tpl, a.sp, C.species[a.sp]); addSkinDetail(tpl, a.sp, C.species[a.sp]); tpl.userData.skinMat = tpl.children[0].material; tpl.userData.farMat = gradeMaterial(tpl.userData.baseMat.clone()); tpl.children[0].material = tpl.userData.baseMat; } }
+      const vkey = (a.sp === 'leao' || a.sp === 'gorila' || C.species[a.sp].dimorfismo ? a.sp + ':' + a.sex : a.sp + ':F') + (this.leve ? ':l' : ':u'); // 1.8.4b: malha do estilo novo (Leve: mais leve)
+      let tpl = null; if (L) { L.request(vkey); tpl = L.get(vkey); if (tpl && !tpl.userData.estilo) prepAnimal(tpl, a.sp, C.species[a.sp], !this.leve); }
       const kind = tpl ? 'sdf' : 'proc';
       let e = this.maps.animals.get(a.id);
       if (e && e.kind !== kind) { this.layers.animals.remove(e.o); freeMerged(e.o); e = null; }
@@ -429,10 +459,11 @@ export class World {
       e.pitch = (e.pitch || 0) + ((climbing ? -1.3 : 0) - (e.pitch || 0)) * Math.min(1, dt * 6);
       o.position.set(x, y, z); o.rotation.order = 'YXZ'; o.rotation.y = rot; o.rotation.x = e.pitch;
       if (a.carriedBy && (a.sp === 'girafa')) sc *= 0.75;
-      o.scale.setScalar(sc);
+      const esc = sc * (kind === 'sdf' ? estilo(modelSpec(a.sp)).escala : 1); o.scale.setScalar(esc); // 1.8.4b: escala de jogo (macaco maior)
+      if (!a.carriedBy && !climbing && !a._nada && a.st !== 'in_toca' && !a.cy) { const pg = tpl?.userData.pegada; BL.push(x, y, z, rot, (pg ? pg[0] * 1.35 : 0.9) * esc, (pg ? pg[1] * 1.1 : 1.5) * esc, (pg ? pg[2] : 0) * esc); }
       if (kind === 'sdf') {
         let lama = 0;
-        if (tpl?.userData.ultra) {
+        if (tpl?.userData.estilo) {
           // 1.8.4: banho de lama (rola na beira rasa) e elefante esguichando; a lama fica no corpo uns 2 a 3 minutos
           if (a.st === 'bath' && LAMA_SP.has(a.sp) && !a.carriedBy) { e.bathT = (e.bathT || 0) + dt; const fundo = s.height ? WATER_Y - heightAt(s, a.x, a.z) : 0;
             if (a.sp === 'elefante') lama = fundo < 1.2 && (e.bathT % 14) > 7 ? 1 : 2; else lama = fundo < (a.sp === 'hipopotamo' ? 0.6 : 0.9) ? 1 : 0;
@@ -440,10 +471,10 @@ export class World {
           else { e.bathT = 0; if (e.mud) e.mud = Math.max(0, e.mud - dt / 160); }
           animateUltraAnimal(o, a, dt, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < S.vida.adulto ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama });
         } else animateSDFAnimal(o, a, dt, moving, a.sp);
-        if (tpl?.userData.ultra) { const d2 = this.camera.position.distanceToSquared(o.position), lim = this.eco ? 0.6 : 1, near = this.ultra && d2 < (e.near ? 1900 : 1500) * lim; e.near = near; for (const c of o.children) if (c.userData.fur) c.visible = near && (!c.userData.juba || d2 < (this.eco ? 500 : 1100)); /* 1.8.2: Economia encurta a distância do pelo e da juba */ const wet = this.ultra && (a._wet || 0) > 0.2 && !a.carriedBy;
+        if (tpl?.userData.estilo) { const d2 = this.camera.position.distanceToSquared(o.position), lim = (this.eco ? 0.6 : 1) * (this.max ? 1 : 0.6), near = this.ultra && tpl.userData.ultra && d2 < (e.near ? 1900 : 1500) * lim; e.near = near; for (const c of o.children) if (c.userData.fur) c.visible = near && (!c.userData.juba || d2 < (this.eco ? 500 : 1100) * (this.max ? 1 : 0.6)); /* 1.8.2: Economia encurta a distância do pelo e da juba; 1.8.4b: Equilibrado também */ const wet = (a._wet || 0) > 0.2 && !a.carriedBy;
           const nl = e.mud > 0.66 ? 1 : e.mud > 0.33 ? 2 : e.mud > 0.04 ? 3 : 0;
-          o.children[0].material = this.ultra ? (nl && !(wet && nl > 1) ? lamaMaterial(tpl, near, nl) : wet ? wetMaterial(tpl, near) : near ? tpl.userData.skinMat : tpl.userData.farMat) : tpl.userData.baseMat;
-          if (this.ultra && !this.eco && o.userData.sdf.jato && near && d2 < 2000) this.fxJato(o, dt); }
+          o.children[0].material = nl && !(wet && nl > 1) ? lamaMaterial(tpl, near, nl) : wet ? wetMaterial(tpl, near) : near ? tpl.userData.skinMat : tpl.userData.farMat;
+          if (!this.leve && !this.eco && o.userData.sdf.jato && near && d2 < 2000) this.fxJato(o, dt); }
       } else animateAnimal(o, a, dt, moving);
     }
     this.tickJato(dt);
@@ -451,9 +482,9 @@ export class World {
     // equipe
     const ss = new Set();
     for (const st of s.staff) {
-      ss.add(st.id); const key = (this.ultra && pessoaU(st)) || 'humano:' + st.role;
-      let tpl = null; if (L) { L.request(key); tpl = L.get(key); if (!tpl && key.endsWith(':u')) { L.request('humano:' + st.role); tpl = L.get('humano:' + st.role); } } // enquanto o Ultra gera, usa o do Alto
-      if (tpl && key.endsWith(':u') && tpl === L.get(key)) { tpl.userData.pessoaU = true; if (!tpl.userData.grade) { tpl.userData.grade = true; gradeMaterial(tpl.children[0].material); } }
+      ss.add(st.id); const pu = pessoaU(st), key = pu ? (this.leve ? pu.replace(/:u$/, ':l') : pu) : 'humano:' + st.role;
+      let tpl = null; if (L) { L.request(key); tpl = L.get(key); if (!tpl && /:[ul]$/.test(key)) { L.request('humano:' + st.role); tpl = L.get('humano:' + st.role); } } // enquanto o Ultra gera, usa o do Alto
+      if (tpl && /:[ul]$/.test(key) && tpl === L.get(key)) { tpl.userData.pessoaU = true; if (!tpl.userData.grade) { tpl.userData.grade = true; gradeMaterial(tpl.children[0].material, SAT.humano); pegada(tpl); } }
       const kind = tpl ? 'sdf' : 'proc';
       let e = this.maps.staff.get(st.id);
       if (e && e.tpl !== tpl && tpl) { this.layers.staff.remove(e.o); if (e.tool) e.tool.parent?.remove(e.tool); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
@@ -475,6 +506,7 @@ export class World {
       } else if (e.veh) { this.layers.staff.remove(e.veh); e.veh = null; e.parked = false; }
       e.o.visible = !driving;
       const sy = walkY(s, st.x, st.z); e.o.position.set(st.x, sy, st.z); if (st.rot !== undefined) { e.rot = giro(e.rot, st.rot, dt, 9); e.o.rotation.y = e.rot; }
+      if (!driving) BL.push(st.x, sy, st.z, e.rot || 0, 0.75, 0.6, 0);
       // ação e ferramenta
       const working = t && ['work', 'sedate', 'load', 'release', 'sedar', 'recolher'].includes(t.phase) && !(t.type === 'clean' && t.moving);
       const hab = t && s.habitats.find(h => h.id === t.target);
@@ -524,7 +556,7 @@ export class World {
     for (let i = 0; i < s.visitors.length && n < capV; i++) {
       const v = s.visitors[i], anda = v.route.length || v.rua?.length, bob = (anda ? Math.abs(Math.sin(this.t * 9 + i)) * 0.05 : 0) + (v.rua ? 0.16 : walkY(s, v.x, v.z));
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), v.rot || 0);
-      m.compose(new THREE.Vector3(v.x, 0.6 + bob, v.z), q, one); this.vBody.setMatrixAt(n, m);
+      m.compose(new THREE.Vector3(v.x, 0.6 + bob, v.z), q, one); this.vBody.setMatrixAt(n, m); BL.push(v.x, bob, v.z, 0, 0.7, 0.7, 0);
       m.compose(new THREE.Vector3(v.x, 1.38 + bob, v.z), q, one); this.vHead.setMatrixAt(n, m);
       this.vBody.setColorAt(n++, col.set(VCOLS[v.col % VCOLS.length]));
       // 1.7.3: criança andando ao lado (de mão dada com o adulto)
@@ -544,6 +576,10 @@ export class World {
       this.litter.count = c; this.litter.instanceMatrix.needsUpdate = true;
     }
     if (this.waterG.children[0]) this.waterG.children[0].position.y = Math.sin(this.t * 0.8) * 0.02;
+    { const B = this.blobs, cap = B.instanceMatrix.count, sv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(); let nb = 0;
+      for (let i = 0; i < BL.length && nb < cap; i += 7) { const r = BL[i + 3], dz = BL[i + 6]; p.set(BL[i] + Math.sin(r) * dz, BL[i + 1] + 0.03, BL[i + 2] + Math.cos(r) * dz);
+        q.setFromAxisAngle(up, r); sv.set(BL[i + 4], 1, BL[i + 5]); m.compose(p, q, sv); B.setMatrixAt(nb++, m); }
+      B.count = nb; B.instanceMatrix.needsUpdate = true; }
     this.updateLight(s, dt);
   }
   fxSparks(id, person, dt) {
@@ -611,7 +647,8 @@ export class World {
       const f = this.focus(), h = (s.clock.min % 1440) / 60;
       if (this.usky) {
         const dir = this.usky.update(h, this.sun, this.hemi, this.scene.fog, this.camera.position);
-        this.sun.intensity *= 0.9; this.hemi.intensity *= 1.2; // sombra mais suave, menos contraste
+        this.hemi.intensity *= 1.6; this.scene.environmentIntensity *= 1.35; // 1.8.4b: sombra macia e clara (mais luz do céu), sol inteiro
+        this.renderer.toneMappingExposure *= EXPO; RIM.value.copy(this.sun.color).multiplyScalar(0.55 * Math.min(1, this.sun.intensity / 2)); // 1.8.4b: luz de borda com a cor do sol
         const span = Math.min(80, Math.max(25, this.camera.position.distanceTo(new THREE.Vector3(f.x, 0, f.z)) * 0.8));
         Object.assign(this.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); this.sun.shadow.camera.updateProjectionMatrix();
         this.sun.target.position.set(f.x, 0, f.z); this.sun.position.set(f.x + dir.x * 150, dir.y * 150, f.z + dir.z * 150);
@@ -628,6 +665,7 @@ export class World {
     this.hemi.intensity = 0.35 + 0.65 * day;
     const sky = SKY.night.clone().lerp(SKY.day, day).lerp(SKY.dawn, Math.min(0.6, dawn * 0.6));
     this.scene.background = sky; if (this.scene.fog) this.scene.fog.color.copy(sky);
+    this.sun.color.set('#fff3dd').lerp(C3('#ffb27a'), Math.min(1, dawn)); RIM.value.copy(this.sun.color).multiplyScalar(0.55 * day + 0.04);
   }
   // economia: a sombra do sol é recalculada a cada 2 quadros (metade do trabalho da sombra, diferença invisível)
   render() {

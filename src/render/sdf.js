@@ -105,8 +105,25 @@ export function ultraSpec(spec) {
   const u = spec.ultra || {};
   let formas = (u.formas || spec.formas).map(f => (f.ruido && !f.tufo && !u.formas ? { ...f, ruido: 0 } : f));
   if (!u.formas && spec.tipo !== 'humano') formas = formas.concat(juntasAuto(spec, formas));
-  return { ...spec, celula: u.celula ?? spec.celula, formas, ossos: u.ossos || spec.ossos, extras: u.extras || spec.extras,
-    cores: { ...spec.cores, ...(u.cores || {}) }, padrao: u.padrao || spec.padrao, camadas: u.camadas || autoCamadas(spec), variantes: u.variantes || spec.variantes, corNitida: u.corNitida, _ultra: true };
+  return estilizar({ ...spec, celula: u.celula ?? spec.celula, formas, ossos: u.ossos || spec.ossos, extras: u.extras || spec.extras,
+    cores: { ...spec.cores, ...(u.cores || {}) }, padrao: u.padrao || spec.padrao, camadas: u.camadas || autoCamadas(spec), variantes: u.variantes || spec.variantes, corNitida: u.corNitida, _ultra: true });
+}
+// 1.8.4b: gráfico único (realista + animação, estilo "Zoo Life"): cabeça um pouco maior, olhos maiores e pernas um pouco
+// mais grossas. Valores padrão para todas as espécies (inclusive de DLC); o JSON pode trocar com o bloco "estilo".
+export const ESTILO = { cabeca: 1.15, olho: 1.3, perna: 1.08, escala: 1 };
+export const estilo = spec => ({ ...ESTILO, ...(spec?.tipo === 'humano' ? { perna: 1 } : {}), ...(spec?.estilo || {}) });
+export function estilizar(sp) {
+  const E = estilo(sp), ossos = sp.ossos, cab = ossos.find(b => b.nome === 'cabeca');
+  if (sp._estilo || (E.cabeca === 1 && E.olho === 1 && E.perna === 1)) return sp;
+  const sub = new Set(); if (cab) { const walk = n => { sub.add(n); for (const b of ossos) if (b.pai === n) walk(b.nome); }; walk('cabeca'); }
+  const P = cab?.pos, k = E.cabeca, sc = p => !P ? p : p.map((v, i) => P[i] + (v - P[i]) * k);
+  const formas = sp.formas.map(f => {
+    if (sub.has(f.osso)) { const o = { ...f, r: f.r.map(v => v * k) }; if (f.k != null) o.k = f.k * k; if (f.ruido) o.ruido = f.ruido * k; if (f.c) o.c = sc(f.c); if (f.a) { o.a = sc(f.a); o.b = sc(f.b); } return o; }
+    if (E.perna !== 1 && /^perna/.test(f.osso) && f.op !== 'sub') return { ...f, r: f.r.map(v => v * E.perna) };
+    return f;
+  });
+  return { ...sp, ossos: ossos.map(b => sub.has(b.nome) && b !== cab ? { ...b, pos: sc(b.pos) } : b), formas,
+    extras: (sp.extras || []).map(e => e.tipo === 'olho' && sub.has(e.osso) ? { ...e, pos: sc(e.pos), r: e.r * k * E.olho } : e), _estilo: true };
 }
 // espécie sem bloco "ultra" (DLC): marca joelho, jarrete e boleto nas juntas das pernas e alarga o casco embaixo
 function juntasAuto(spec, formas) {
@@ -138,6 +155,7 @@ function camadas(CM, C, c, x, y, z, ny, ao) {
 }
 export function buildMesh(spec, variant = 'M', opts = {}) {
   if (opts.ultra && !spec._ultra) spec = ultraSpec(spec);
+  if (opts.lod > 1) spec = { ...spec, celula: spec.celula * opts.lod }; // 1.8.4b: perfil Leve = mesma forma com célula maior (menos triângulos)
   const P = prepare(spec, variant), CM = spec._ultra ? spec.camadas : null;
   P.cores = Object.fromEntries(Object.entries(P.cores).map(([k, v]) => [k, hex(v)]));
   const cell = spec.celula;

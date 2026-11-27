@@ -21,6 +21,8 @@ import { planoRapido, construirRapido, lotacao, maisUm, custoMaisUm, planoAmplia
 import { planoDemolir, executarDemolir, resumoPlano } from '../sim/demolir.js';
 import * as OB from '../sim/obras.js';
 import { NIVEIS, nivelDe, progresso, emExperiencia, rescisao, demitir, entrevistar, ENTREVISTA, cursosPara, matricular, CURSOS, pedidos, aceitarPedido, negociarPedido, recusarPedido, ajustaSalario, EXP_DIAS, RESCISAO_DIAS, PEDIDO_ESPERA } from '../sim/carreira.js';
+// 1.8.4b: gráfico único; o save continua guardando baixo/alto/ultra, que viram os perfis Leve/Equilibrado/Máximo
+export const PERFIS = { baixo: 'Leve', alto: 'Equilibrado', ultra: 'Máximo' };
 
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -900,13 +902,13 @@ export class UI {
     const tg = (k, label, desc, after) => h('div', { class: 'row' }, h('div', {}, h('b', {}, label), h('div', { class: 'muted' }, desc)),
       h('button', { class: 'btn sm ' + (s.settings[k] ? '' : 'sec'), onclick: () => { s.settings[k] = !s.settings[k]; after?.(); this.renderModal(); } }, s.settings[k] ? 'Ligado' : 'Desligado'));
     if (tab === 'cfg') body = [
-      h('div', { class: 'row' }, h('div', {}, h('b', {}, 'Gráficos'), h('div', { class: 'muted' }, 'Baixo: leve. Alto: sombras e animais realistas. Ultra: céu de verdade que muda com a hora, terreno com textura de foto, capim ao vento, água com ondas e pelo nos animais (pesa mais; baixa uns 2,5 MB na primeira vez).')),
-        h('span', { style: 'display:flex;gap:4px' }, ...['baixo', 'alto', 'ultra'].map(q => h('button', { class: 'btn sm ' + (s.settings.quality === q ? '' : 'sec'), onclick: () => { g.setQuality(q); this.renderModal(); } }, { baixo: 'Baixo', alto: 'Alto', ultra: 'Ultra' }[q])))),
-      tg('autoQualidade', 'Ajuste automático', 'Se o jogo ficar lento, reduz a resolução e passa para o gráfico Baixo.'),
+      h('div', { class: 'row' }, h('div', {}, h('b', {}, 'Gráficos'), h('div', { class: 'muted' }, 'Um gráfico só, com 3 perfis de desempenho. Leve: para bateria fraca ou celular simples (animais mais leves, sem sombra do sol). Equilibrado: céu de verdade que muda com a hora, terreno com textura, capim e pelo de perto. Máximo: tudo, com sombra mais fina, mais capim e pelo de mais longe (baixa uns 2,5 MB na primeira vez).')),
+        h('span', { style: 'display:flex;gap:4px;flex-wrap:wrap' }, ...['baixo', 'alto', 'ultra'].map(q => h('button', { class: 'btn sm ' + (s.settings.quality === q ? '' : 'sec'), onclick: () => { g.setQuality(q); this.renderModal(); } }, PERFIS[q])))),
+      tg('autoQualidade', 'Ajuste automático', 'Se o jogo ficar lento, reduz a resolução e depois passa para um perfil mais leve (Máximo → Equilibrado → Leve).'),
       tg('subSoFechado', 'Subgerente só com o jogo fechado', 'Ligado: com o jogo aberto os alertas ficam para você resolver; o subgerente só age enquanto o app está fechado ou o celular bloqueado (e ao avançar o relógio). Desligado: ele age também com o jogo aberto.'),
       tg('selvagem', 'Modo selvagem', 'Os animais perigosos (leão, hipopótamo, rinoceronte, elefante, gorila) podem atacar quem entra no recinto sem recolhê-los antes nas tocas ou sedá-los. O funcionário fica ferido e 1 dia afastado; ninguém morre. No Modo Tranquilo o animal só ameaça e o serviço atrasa. Desligado: nenhum ataque e os serviços não precisam recolher ninguém. No AO VIVO você é um observador: os animais nunca atacam você.'),
       tg('pausaAlerta', 'Pausar quando surgir alerta', 'Pausa o jogo quando aparece um alerta novo (doença, fome, cerca, portão, fuga), para você ler e decidir. Não pausa no modo AO VIVO.'),
-      tg('economia', 'Economia de calor e bateria', 'Limita o jogo a 30 quadros por segundo e usa uma resolução um pouco menor nos gráficos Alto e Ultra. O celular esquenta menos. Desligue para 60 FPS.', () => g.applyEco()),
+      tg('economia', 'Economia de calor e bateria', 'Limita o jogo a 30 quadros por segundo, usa uma resolução um pouco menor e diminui animações e efeitos (gotas, pelo de longe). O celular esquenta menos. Desligue para 60 FPS.', () => g.applyEco()),
       tg('telaLigada', 'Manter a tela ligada', 'Evita que a tela apague sozinha com o jogo aberto. Gasta um pouco mais de bateria.', () => g.wakeSync()),
       tg('mostrarFps', 'Mostrar FPS', 'Mostra quantos quadros por segundo o aparelho está desenhando.'),
       h('div', { class: 'row' }, h('div', {}, h('b', {}, '🌿 Modo Tranquilo'), h('div', { class: 'muted' }, 'Sem fugas e nenhum animal morre por falta de cuidados. Bom para construir com calma.')),

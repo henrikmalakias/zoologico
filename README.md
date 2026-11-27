@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.4
+# Projeto Zoológico — v1.8.4b
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -147,3 +147,13 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Ajustes da 1.8.2: juba sem mechas na testa (moldura só dos lados e embaixo, mechas atrás das orelhas), `prata` do gorila `#4f4b47`, macaco com corpo escuro e rosto/barriga claros.
 - Save: nada novo (SCHEMA 12). Contrato de DLC sem campo novo.
 - Testes: `tests/v184.test.js`, `tests/v184_anim.py` (animais andando/correndo/bebendo/no banho e funcionários no jogo, câmera de lado) e `tests/viewer/anim.html` (tira de poses: `?sp=zebra&rel=1.8&n=5`).
+
+## Gráfico único: realista + animação (1.8.4b)
+- Baixo, Alto e Ultra viraram um gráfico só com 3 perfis de desempenho: Leve (save `baixo`), Equilibrado (`alto`) e Máximo (`ultra`). O save não mudou (SCHEMA 12): o valor antigo vira o perfil equivalente. `PERFIL` em `src/render/world.js`, rótulos `PERFIS` em `src/ui/ui.js`.
+- Estilo (referência: Zoo Life, "realista suave", animação média): `estilizar()` em `src/render/sdf.js` aumenta a cabeça (1,15, a partir da junta do pescoço, com tudo o que pende dela), os olhos (1,3 sobre a cabeça) e engrossa as pernas (1,08) de toda malha do bloco `ultra` (e da gerada sozinha para DLC). Bloco opcional `estilo` no JSON troca os números; `escala` muda só o tamanho no desenho (macaco 1,4). Funcionários: cabeça e olhos, pernas iguais.
+- Brilho branco nos olhos (`makeTemplate(..., { brilho })` em `sdfThree.js`). Material: `estiloShader` em `ultra.js` (saturação `SAT`, luz de borda `RIM` com a cor do sol). Tom: `CustomToneMapping` (curva neutra + cor um pouco mais viva e quente), dentro de cada material.
+- Luz: o sol do céu 360° passa pelo sul, então a câmera (que olha para o norte) vê tudo iluminado de frente. Sombra macia de contato (`sombraContato`, uma malha instanciada) embaixo de animais, funcionários e visitantes, em todos os perfis.
+- Leve: malhas `:l` (célula 1,6x, ~14 mil triângulos por animal), sem sombra do sol, céu simples, chão pintado puxado para o capim seco. Equilibrado: malhas `:u`, céu 360°, terreno com textura, capim (9 mil, raio 14 m), sombra 1024, pelo e juba só a 60% da distância. Máximo: tudo (capim 28 mil, sombra 2048, pelo de mais longe). Cache das malhas `u6`.
+- Ajuste automático: resolução, depois Máximo → Equilibrado → Leve. Economia: menos resolução, sem gotas, pelo mais perto, movimentos pequenos parados.
+- Macaco-vervet (cinza, barriga branca, rosto preto, faixa e costeletas brancas) em `tools/gerar-modelos.mjs`/`tools/ultra-anatomia.mjs` (`corTesta`, `bochechas`).
+- Testes: `tests/v184b.test.js`; navegador: `tests/v184b_browser.py` (perfis, custo, ajuste automático, saves antigos) e `tests/v184b_proto.py` (closes antes/depois).

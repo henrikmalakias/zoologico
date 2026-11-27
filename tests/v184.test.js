@@ -21,12 +21,12 @@ const VEL = { leao: 1.6, zebra: 1.5, elefante: 1.1, girafa: 1.3, macaco: 1.4, hi
 const ANTES = { humano: [15412] };
 { const h = spec('humano'), m = buildMesh(h, 'tratador'); ok(m.triangulos === ANTES.humano[0], `funcionário do Alto com a mesma malha (${m.triangulos} triângulos)`); }
 const lib = rd('../src/render/library.js'), world = rd('../src/render/world.js');
-ok(/GEN = 'g4'/.test(lib) && /GENU = 'u5'/.test(lib) && /ultra \? GENU : GEN/.test(lib), 'cache: Alto continua g4 (nada é refeito no aparelho), Ultra passa para u5');
-ok(/tpl\?\.userData\.ultra\) \{[\s\S]*animateUltraAnimal[\s\S]*\} else animateSDFAnimal/.test(world), 'animal: animação nova só com a malha do Ultra; Alto continua animateSDFAnimal');
+ok(/GEN = 'g4'/.test(lib) && /GENU = 'u6'/.test(lib) && /ultra \? GENU : GEN/.test(lib), 'cache: malha antiga g4; malhas do estilo novo (1.8.4b: u6)');
+ok(/tpl\?\.userData\.estilo\) \{[\s\S]*animateUltraAnimal[\s\S]*\} else animateSDFAnimal/.test(world), 'animal: animação da 1.8.4 com a malha do estilo novo (1.8.4b: todos os perfis); modelo antigo continua animateSDFAnimal');
 ok(/tpl\?\.userData\.pessoaU\) animateUltraHuman[\s\S]*else if \(kind === 'sdf'\) animateSDFHuman/.test(world), 'funcionário: animação nova só no Ultra; Alto continua animateSDFHuman');
-ok(/const key = \(this\.ultra && pessoaU\(st\)\) \|\| 'humano:' \+ st\.role;/.test(world), 'funcionário pede humano:<função>[2]:u só no Ultra');
-ok(/this\.ultra && !this\.eco && o\.userData\.sdf\.jato/.test(world), 'respingos do elefante só no Ultra e sem a Economia');
-ok(/lamaMaterial/.test(world) && /this\.ultra \? \(nl/.test(world), 'lama no corpo só no Ultra');
+ok(/const pu = pessoaU\(st\), key = pu \? \(this\.leve \? pu\.replace\(\/:u\$\/, ':l'\) : pu\) : 'humano:' \+ st\.role;/.test(world), 'funcionário pede humano:<função>[2]:u (1.8.4b: :l no Leve)');
+ok(/!this\.leve && !this\.eco && o\.userData\.sdf\.jato/.test(world), 'respingos do elefante fora do Leve e sem a Economia');
+ok(/lamaMaterial/.test(world) && /o\.children\[0\]\.material = nl && /.test(world), 'lama no corpo (1.8.4b: todos os perfis)');
 
 // 2) passo de verdade: o casco fica parado no chão durante o apoio (não escorrega) em passo, trote e galope
 const tplDe = (id, v) => makeTemplate(buildMesh(spec(id), v, { ultra: true }));
@@ -108,7 +108,7 @@ for (const v of ['tratador', 'veterinario2', 'faxineiro', 'seguranca2']) { const
 const leao = spec('leao').ultra, gor = spec('gorila').ultra, mac = spec('macaco').ultra;
 ok(gor.cores.prata === '#4f4b47', 'costas prateadas do gorila mais escuras (não estouram sob sol forte)');
 { const lum = h => { const x = parseInt(h.slice(1), 16); return (0.2126 * (x >> 16 & 255) + 0.7152 * (x >> 8 & 255) + 0.0722 * (x & 255)) / 255; };
-  ok(lum(mac.cores.rosto) - lum(mac.cores.base) > 0.5 && lum(mac.cores.ventre) - lum(mac.cores.base) > 0.45, 'macaco com mais contraste (corpo escuro, rosto e barriga claros)'); }
+  ok(Math.abs(lum(mac.cores.rosto) - lum(mac.cores.base)) > 0.2 && lum(mac.cores.ventre) - lum(mac.cores.base) > 0.4, 'macaco com contraste (1.8.4b: vervet cinza, rosto preto, barriga branca)'); }
 { // juba: nada de mecha sobre a testa (a moldura só dos lados e embaixo)
   const sk = leao.formas.find(f => f.osso === 'cabeca' && f.t === 'eli');
   const testa = leao.formas.filter(f => f.so === 'M' && f.osso === 'cabeca' && f.t === 'cap' && f.cor === 'jubaClara' && f.a[1] > sk.c[1] + 0.1 && f.a[2] > sk.c[2] - 0.02);
@@ -117,5 +117,5 @@ ok(gor.cores.prata === '#4f4b47', 'costas prateadas do gorila mais escuras (não
 const au = rd('../src/render/animUltra.js');
 ok(/eco \? 0 :/.test(au), 'Economia reduz a animação (orelhas, cauda e troca de peso parados)');
 ok(SCHEMA === 12, 'save continua no SCHEMA 12 (nada novo para salvar)');
-ok(APP_VERSION === '1.8.4' && CHANGELOG[0].versao === '1.8.4', 'versão 1.8.4 com novidades');
+ok(CHANGELOG.some(c => c.versao === '1.8.4' && c.itens.length >= 5) && APP_VERSION.startsWith('1.8.4'), 'versão 1.8.4 com novidades (ou 1.8.4b)');
 console.log(fails ? `${fails} FALHAS em ${n}` : `TODOS OS TESTES DA 1.8.4 PASSARAM (${n})`); if (fails) process.exit(1);

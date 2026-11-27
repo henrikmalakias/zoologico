@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.4';
+export const APP_VERSION = '1.8.4b';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,15 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.4b', data: '27/11/2026', titulo: 'Versão 1.8.4b: gráfico único, realista com cara de animação', itens: [
+    'Baixo, Alto e Ultra viraram um gráfico só, com 3 perfis de desempenho em Menu > Configurações: Leve (bateria fraca), Equilibrado e Máximo. Quem estava no Baixo fica no Leve, no Alto fica no Equilibrado e no Ultra fica no Máximo',
+    'Estilo novo em todos os perfis, inspirado nos jogos de zoológico para a família: cabeça um pouco maior, olhos maiores com brilho, pernas um pouco mais fortes e cores mais vivas, sem deixar de parecer o animal de verdade',
+    'Funcionários no mesmo estilo (rosto mais simpático, olhos com brilho), com a animação de andar e correr da 1.8.4',
+    'Luz nova: o sol agora ilumina de frente para quem olha o parque (antes ficava tudo contra a luz), com contorno claro nos animais e sombra macia embaixo de cada animal, funcionário e visitante',
+    'Macaco: agora é o macaco-vervet de verdade (corpo cinza, barriga branca, rosto preto com faixa e costeletas brancas) e aparece 1,4 vez maior; dá para ver de longe',
+    'Leve: animais e funcionários do estilo novo com malha mais leve, sem a sombra do sol (só a sombra macia embaixo), céu simples. Equilibrado: céu de verdade, terreno com textura, capim e pelo de perto. Máximo: tudo, com sombra mais fina, mais capim e pelo de mais longe',
+    'O ajuste automático continua: se o jogo ficar lento, diminui a resolução e depois desce de perfil (Máximo → Equilibrado → Leve). A Economia de calor e bateria continua tirando gotas, pelo de longe e movimentos pequenos',
+  ] },
   { versao: '1.8.4', data: '27/11/2026', titulo: 'Versão 1.8.4: animais andando de verdade e equipe nova no Ultra', itens: [
     'Gráfico Ultra: os animais pisam de verdade. Cada pata fica parada no chão enquanto o corpo passa por cima, joelho, jarrete e casco dobram na volta da perna e o corpo sobe, desce e balança com o peso',
     'Cada espécie com seu jeito de andar: passo, trote e galope (zebra, rinoceronte, hipopótamo), galope de felino com a coluna dobrando (leão), galope de girafa com o pescoço balançando, elefante que acelera sem galopar, gorila nos nós dos dedos e macaco aos saltos',

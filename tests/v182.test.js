@@ -22,7 +22,7 @@ for (const id of ESP) {
   ok(u && sp.ossos.every(b => u.ossos.some(c => c.nome === b.nome && c.pai === b.pai)) && u.ossos.length === sp.ossos.length, `${id}: mesmos ossos do Alto (animações continuam valendo)`);
   const vars = id === 'leao' || id === 'gorila' ? ['M', 'F'] : ['F'];
   for (const v of vars) { const a = buildMesh(sp, v), m = buildMesh(sp, v, { ultra: true });
-    ok(m.triangulos > 15000 && m.triangulos <= 42000 && m.triangulos <= a.triangulos * 1.3, `${id}:${v} Ultra dentro do orçamento (${m.triangulos} triângulos; Alto ${a.triangulos})`);
+    ok(m.triangulos > 15000 && m.triangulos <= 42000 && m.triangulos <= a.triangulos * 1.4, `${id}:${v} Ultra dentro do orçamento (1.8.4b: cabeça maior, até 1,4x o Alto) (${m.triangulos} triângulos; Alto ${a.triangulos})`);
     let dif = 0; for (let i = 0; i < Math.min(a.color.length, m.color.length); i++) dif += Math.abs(a.color[i] - m.color[i]); ok(m.vertices !== a.vertices || dif > 1, `${id}:${v} malha do Ultra é diferente da do Alto`); }
   const lum = h => { const x = parseInt(h.slice(1), 16); return (0.2126 * (x >> 16 & 255) + 0.7152 * (x >> 8 & 255) + 0.0722 * (x & 255)) / 255; };
   ok(id === 'zebra' || lum(u.cores.base) < 0.75, `${id}: cor de base do Ultra não é pálida`);
@@ -45,7 +45,7 @@ ok(spec('elefante').ultra.formas.some(f => f.op === 'sub') && spec('tartaruga').
 // 5) biblioteca, mundo e contrato
 const lib = rd('../src/render/library.js'), world = rd('../src/render/world.js'), ultra = rd('../src/render/ultra.js'), contrato = rd('../docs/contrato-dlc.md');
 ok(/GEN = 'g4'/.test(lib) && /ultra = u === 'u'/.test(lib), 'GEN g4 (cache refeito) e chave especie:variante:u');
-ok(/\(this\.ultra \? ':u' : ''\)/.test(world) && /const key = \(this\.ultra && pessoaU\(st\)\) \|\| 'humano:' \+ st\.role;/.test(world), 'mundo pede a malha :u só no Ultra (1.8.4: funcionários também; Alto continua humano:função)');
+ok(/\(this\.leve \? ':l' : ':u'\)/.test(world) && /this\.leve \? pu\.replace\(\/:u\$\/, ':l'\) : pu/.test(world), 'mundo pede a malha do estilo novo (1.8.4b: gráfico único; :u em Equilibrado/Máximo, :l no Leve; funcionários também)');
 ok(/this\.eco \? 0\.6 : 1/.test(world) && /userData\.juba/.test(world) && /juba = true/.test(ultra), 'Economia encurta a distância do pelo e da juba');
 ok(!/abs\(n3\(p \* 9\.0\) - 0\.5\) \* 1\.4/.test(ultra) && /pow\(a, 0\.4\)/.test(ultra), 'pele: vincos finos no lugar dos caroços');
 ok(/bloco opcional `ultra`/.test(contrato), 'contrato de DLC explica o bloco ultra');

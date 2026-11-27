@@ -135,13 +135,14 @@ export class UltraSky {
     m = m * m * (3 - 2 * m);
     this.need(A.k); this.need(B.k); if (m > 0) this.need(KEYS[Math.min(KEYS.length - 1, i + 2)].k);
     const ok = this.tex[A.k] && this.tex[B.k];
-    // sol: nasce a leste (+x), passa pelo norte (-z) e se põe a oeste (-x)
+    // sol: nasce a leste (+x), passa pelo sul (+z) e se põe a oeste (-x). 1.8.4b: antes passava pelo norte e a câmera
+    // (que olha para o norte) via tudo contra a luz; agora os animais ficam iluminados de frente, como nos jogos de zoológico
     const az = Math.PI * Math.min(1.05, Math.max(-0.05, (h - 6) / 12));
     const ev = k => this.meta.ceu[k] ? (0.5 - this.meta.ceu[k].v) * Math.PI : 0.3;
     const elev = Math.max(0.05, ev(A.k) * (1 - m) + ev(B.k) * m);
     const night = A.k === 'noite' || (A.k === 'crepusculo' && m > 0.5);
-    const dir = night ? new THREE.Vector3(-0.3, 0.9, 0.35).normalize() : new THREE.Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), -Math.sin(az) * Math.cos(elev));
-    const uS = this.meta.ceu.meiodia?.u ?? 0.6, rot = uS - 0.5 + az / (2 * Math.PI);
+    const dir = night ? new THREE.Vector3(-0.3, 0.9, 0.35).normalize() : new THREE.Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev));
+    const uS = this.meta.ceu.meiodia?.u ?? 0.6, rot = uS - 0.5 - az / (2 * Math.PI);
     const SA = SUN[A.k], SB = SUN[B.k], lerp = (a, b) => a + (b - a) * m;
     sun.color.setRGB(lerp(SA.c[0], SB.c[0]), lerp(SA.c[1], SB.c[1]), lerp(SA.c[2], SB.c[2]));
     sun.intensity = lerp(SA.i, SB.i); this.dir = dir;
@@ -177,7 +178,8 @@ export function waterNormalTexture() {
 
 // ---------- capim 3D com vento ----------
 export class Grass {
-  constructor(scene, cap = 28000) {
+  constructor(scene, cap = 28000, raio = 21) {
+    this.raio = raio;
     const g = new THREE.BufferGeometry(), seg = 3, pos = [], ind = [], hgt = [];
     for (let i = 0; i <= seg; i++) { const t = i / seg, w = 0.03 * (1 - t * 0.9); pos.push(-w, t, 0, w, t, 0); hgt.push(t, t); }
     for (let i = 0; i < seg; i++) { const a = i * 2; ind.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -205,7 +207,7 @@ export class Grass {
     const show = dist < 70; this.mesh.visible = show; if (!show) return;
     if (this.center && Math.hypot(cx - this.center[0], cz - this.center[1]) < 6 && sig === this.sig) return;
     this.center = [cx, cz]; this.sig = sig;
-    const R = 21, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+    const R = this.raio, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const t0x = Math.floor((cx + HALF) / TILE), t0y = Math.floor((cz + HALF) / TILE), rt = Math.ceil(R / TILE);
     let n = 0, seed = 1;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -228,11 +230,21 @@ export class Grass {
 }
 
 // ---------- pelo em camadas (só para modelos realistas, de perto) ----------
-// Cores mais naturais nos animais do Ultra: menos saturação e contraste, sombras levantadas
-export const GRADE = 'float lumG = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(lumG), diffuseColor.rgb, 0.84) * 0.88 + 0.04;';
-export function gradeMaterial(m) {
-  m.onBeforeCompile = s2 => { s2.fragmentShader = s2.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + GRADE); };
-  m.customProgramCacheKey = () => 'grade'; return m;
+// 1.8.4b: estilo do gráfico único ("Zoo Life"): cor viva (+15% de saturação) e luz de borda quente (contorno claro
+// contra o fundo), com a cor da luz do sol; vale para animais, pelo e funcionários em todos os perfis.
+export const RIM = { value: new THREE.Color(0, 0, 0) };
+export const GRADE = 'float lumG = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = max(mix(vec3(lumG), diffuseColor.rgb, uSat), vec3(0.0)) * 1.03 + 0.012;';
+const RIMGL = '{ float rimF = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += uRim * (rimF * rimF * rimF) * (diffuseColor.rgb + 0.12); }';
+export const SAT = { animal: 1.06, humano: 0.94 }; // pessoas: roupa e pele já têm cor forte
+export function estiloShader(s2, sat = SAT.animal) {
+  s2.uniforms.uRim = RIM; s2.uniforms.uSat = { value: sat };
+  s2.fragmentShader = s2.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uSat;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\n' + GRADE)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + RIMGL);
+}
+export function gradeMaterial(m, sat = SAT.animal) {
+  m.onBeforeCompile = s2 => estiloShader(s2, sat);
+  m.customProgramCacheKey = () => 'estilo'; return m;
 }
 export const FUR = { leao: { len: 0.022, den: 260 }, macaco: { len: 0.016, den: 320 }, gorila: { len: 0.026, den: 240 }, hipopotamo: null };
 export const SKIN = { elefante: 0.3, rinoceronte: 0.28, hipopotamo: 0.35, tartaruga: 0.3 };
@@ -274,7 +286,8 @@ function furShell(base, src, F, L, sub, longo) {
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         vec3 q = vOP * uDen; vec3 c = floor(q); float r = h31(c); vec3 f = fract(q) - 0.5;
         if (length(f.xz) > 0.55 * (1.0 - vShell * 0.85) || r < vShell * 0.75) discard;`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.62, 1.08, vShell) * (0.9 + 0.2 * h31(c + 3.0));\n' + GRADE);
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.62, 1.08, vShell) * (0.9 + 0.2 * h31(c + 3.0));');
+    estiloShader(s2);
   };
   mat.customProgramCacheKey = () => 'fur' + (pel ? (longo ? 'L' : 'P') : '');
   const fur = new THREE.SkinnedMesh(g, mat); fur.castShadow = false; fur.receiveShadow = true; fur.frustumCulled = false;
@@ -297,7 +310,8 @@ export function addSkinDetail(group, sp, S) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float e = 0.012, h0 = wr(vOP); vec3 gr = vec3(wr(vOP + vec3(e,0,0)) - h0, wr(vOP + vec3(0,e,0)) - h0, wr(vOP + vec3(0,0,e)) - h0) / e;
           vec3 gv = normalize(vNM * gr + 1e-5); float fd = 1.0 - smoothstep(4.0, 16.0, length(vViewPosition)); normal = normalize(normal - gv * uAmt * 0.045 * fd * min(length(gr), 7.0)); }`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.93 + 0.08 * n3(vOP * 8.0) * (1.0 - smoothstep(4.0, 16.0, length(vViewPosition)));\n' + GRADE);
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.93 + 0.08 * n3(vOP * 8.0) * (1.0 - smoothstep(4.0, 16.0, length(vViewPosition)));');
+    estiloShader(s2);
   };
 }
 

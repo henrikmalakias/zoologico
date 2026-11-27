@@ -465,7 +465,8 @@ export function cabecaPrimata(K, P, U = {}) {
   const hp = cabeca(skull, H.dir), rot = rotZ(H.dir), a = sk[0] / 0.15; // escala pelo crânio do gorila
   eli('cabeca', hp(0, 0.01 * a, -0.02 * a), [0.135 * a, 0.14 * a, 0.135 * a], { k: 0.05 * a, rot }); // crânio
   if (U.crista) eli('cabeca', hp(0, 0.12 * a, -0.05 * a), [0.05 * a, 0.1 * a, 0.12 * a], { k: 0.06 * a, rot, so: 'M' });
-  eli('cabeca', hp(0, 0.06 * a, 0.11 * a), [0.12 * a, 0.035 * a, 0.045 * a], { k: 0.025 * a, rot, cor: 'rosto' }); // arco das sobrancelhas
+  eli('cabeca', hp(0, 0.06 * a, 0.11 * a), [0.12 * a, 0.035 * a, 0.045 * a], { k: 0.025 * a, rot, cor: U.corTesta || 'rosto' }); // arco das sobrancelhas (1.8.4b: faixa branca do macaco-vervet)
+  if (U.bochechas) for (const sx of [-1, 1]) eli('cabeca', hp(sx * 0.1 * a, -0.03 * a, 0.05 * a), [0.045 * a, 0.075 * a, 0.05 * a], { k: 0.03 * a, rot, cor: U.corTesta }); // costeletas brancas
   eli('cabeca', hp(0, -0.04 * a, 0.1 * a), [0.1 * a, 0.09 * a, 0.07 * a], { k: 0.04 * a, rot, cor: 'rosto' }); // rosto
   eli('cabeca', hp(0, -0.09 * a, 0.13 * a), [0.085 * a, 0.055 * a, 0.08 * a * (U.focinho ?? 1)], { k: 0.035 * a, rot, cor: 'rosto' }); // focinho e boca
   eli('cabeca', hp(0, -0.01 * a, 0.165 * a), [0.055 * a, 0.035 * a, 0.03 * a], { k: 0.02 * a, rot, cor: 'rosto' }); // nariz largo
