@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.3b';
+export const APP_VERSION = '1.8.4';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,17 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.4', data: '27/11/2026', titulo: 'Versão 1.8.4: animais andando de verdade e equipe nova no Ultra', itens: [
+    'Gráfico Ultra: os animais pisam de verdade. Cada pata fica parada no chão enquanto o corpo passa por cima, joelho, jarrete e casco dobram na volta da perna e o corpo sobe, desce e balança com o peso',
+    'Cada espécie com seu jeito de andar: passo, trote e galope (zebra, rinoceronte, hipopótamo), galope de felino com a coluna dobrando (leão), galope de girafa com o pescoço balançando, elefante que acelera sem galopar, gorila nos nós dos dedos e macaco aos saltos',
+    'Beber de cabeça baixa: a girafa abre as pernas da frente, o elefante leva a água à boca com a tromba e o leão se agacha e lambe a água',
+    'Banho de lama: elefante, rinoceronte e hipopótamo deitam e rolam na lama da beira do lago e ficam manchados de barro por uns minutos (a lama seca e some aos poucos)',
+    'O elefante esguicha água nas costas com a tromba, com gotas caindo (sem as gotas na Economia de calor e bateria)',
+    'Funcionários no Ultra com rosto (olhos, sobrancelhas, nariz, boca, orelhas), mãos com dedos e roupa com dobras; uniforme por função: tratador com chapéu de safári e botas, veterinário de jaleco e estetoscópio, faxineiro de macacão, luvas e galochas amarelas, segurança com boné, distintivo e rádio. Duas aparências por função',
+    'Funcionários andam com o calcanhar e a ponta do pé, giram o quadril e balançam os braços; correm quando vão atender um alerta; parados, respiram e trocam o peso de perna',
+    'Juba do leão sem o "capuz" na testa (a juba começa atrás das orelhas), costas prateadas do gorila sem estourar no sol forte e macaco com mais contraste',
+    'Baixo e Alto continuam exatamente iguais; o save não muda',
+  ] },
   { versao: '1.8.3b', data: '21/11/2026', titulo: 'Versão 1.8.3b: Demolir por recinto, prédio e área, e lagos', itens: [
     'Construir > 🧨 Demolir agora tem 4 modos: 🧱 Bloco (como antes), 🦁 Recinto (1 toque tira o recinto inteiro), 🏪 Prédio (1 toque tira o prédio inteiro) e ⬛ Área (arraste um retângulo)',
     'Área: saem as plantas, o caminho, os bancos, postes e lixeiras e os prédios dentro do retângulo; um recinto só sai se estiver inteiro dentro. A prévia fica vermelha e mostra quanto dinheiro volta',

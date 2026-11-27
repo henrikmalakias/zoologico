@@ -62,6 +62,7 @@ class Game {
     const factor = this.live ? 1 : SPEEDS[s.clock.speed] * timeFactor(s);
     if (factor > 0) {
       const ctx = { abstract: false, realDt: dt, moveMul: this.live ? 1 : Math.min(3, Math.max(1, factor / 24)), now };
+      this.world.moveMul = ctx.moveMul; // 1.8.4: o Ultra escolhe passo/trote/galope pela velocidade relativa
       step(s, (dt * factor) / 60, ctx);
       if (ctx.ataques?.length && !ctx.ataques[0].manso) try { navigator.vibrate?.([200, 80, 200]); } catch (e) {}
     }

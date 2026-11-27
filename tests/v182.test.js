@@ -45,7 +45,7 @@ ok(spec('elefante').ultra.formas.some(f => f.op === 'sub') && spec('tartaruga').
 // 5) biblioteca, mundo e contrato
 const lib = rd('../src/render/library.js'), world = rd('../src/render/world.js'), ultra = rd('../src/render/ultra.js'), contrato = rd('../docs/contrato-dlc.md');
 ok(/GEN = 'g4'/.test(lib) && /ultra = u === 'u'/.test(lib), 'GEN g4 (cache refeito) e chave especie:variante:u');
-ok(/\(this\.ultra \? ':u' : ''\)/.test(world) && /const key = 'humano:' \+ st\.role;/.test(world), 'mundo pede a malha :u só para animais no Ultra (funcionários ficam para a 1.8.3)');
+ok(/\(this\.ultra \? ':u' : ''\)/.test(world) && /const key = \(this\.ultra && pessoaU\(st\)\) \|\| 'humano:' \+ st\.role;/.test(world), 'mundo pede a malha :u só no Ultra (1.8.4: funcionários também; Alto continua humano:função)');
 ok(/this\.eco \? 0\.6 : 1/.test(world) && /userData\.juba/.test(world) && /juba = true/.test(ultra), 'Economia encurta a distância do pelo e da juba');
 ok(!/abs\(n3\(p \* 9\.0\) - 0\.5\) \* 1\.4/.test(ultra) && /pow\(a, 0\.4\)/.test(ultra), 'pele: vincos finos no lugar dos caroços');
 ok(/bloco opcional `ultra`/.test(contrato), 'contrato de DLC explica o bloco ultra');

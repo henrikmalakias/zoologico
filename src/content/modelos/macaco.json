@@ -2255,14 +2255,14 @@
    }
   ],
   "cores": {
-   "base": "#6e5038",
-   "dorso": "#5a3f2a",
-   "ventre": "#b59a78",
-   "escuro": "#3b2a1c",
-   "nariz": "#4a3326",
-   "rosto": "#d0aa8a",
-   "pele": "#4a362a",
-   "sujeira": "#5a4838"
+   "base": "#3f3129",
+   "dorso": "#2e231c",
+   "ventre": "#d8c3a0",
+   "escuro": "#1f1712",
+   "nariz": "#3a2a20",
+   "rosto": "#ecd2b4",
+   "pele": "#33261d",
+   "sujeira": "#4a3c30"
   },
   "camadas": {
    "dorso": {

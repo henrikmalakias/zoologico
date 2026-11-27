@@ -128,15 +128,15 @@ const ULTRA = {
     const K = UA.primata(P, alto, { esc: 0.35, corMao: 'pele' }); UA.cabecaPrimata(K, P, { focinho: 0.7 });
     UA.pescoco(K, K.J.pescoco, K.J.cabeca, 0.06, 0.055, 0.95, { n: 2, k: 0.03 }); UA.caudaFina(K, P, [0, 0.4, 0.6]);
     return fim(K, { celula: 0.01,
-      cores: { base: '#6e5038', dorso: '#5a3f2a', ventre: '#b59a78', escuro: '#3b2a1c', nariz: '#4a3326', rosto: '#d0aa8a', pele: '#4a362a', sujeira: '#5a4838' },
+      cores: { base: '#3f3129', dorso: '#2e231c', ventre: '#d8c3a0', escuro: '#1f1712', nariz: '#3a2a20', rosto: '#ecd2b4', pele: '#33261d', sujeira: '#4a3c30' }, // 1.8.4: mais contraste com o chão
       camadas: { dorso: { forca: 0.45 }, sujeira: { altura: 0.06, forca: 0.3 }, variacao: 0.06 } });
   },
   gorila: (P, alto) => {
     const K = UA.primata(P, alto, { corMao: 'pele' }); UA.cabecaPrimata(K, P, { crista: true, focinho: 1.15 });
     UA.pescoco(K, K.J.pescoco, K.J.cabeca, 0.19, 0.17, 1.0, { n: 2, k: 0.08 });
-    const J = K.J; K.eli('coluna', UA.add(UA.lerp(J.quadril, J.peito, 0.35), [0, 0.2, -0.02]), [0.23, 0.11, 0.26], { k: 0.22, cor: 'prata', so: 'M' }); // costas prateadas
+    const J = K.J; K.eli('coluna', UA.add(UA.lerp(J.quadril, J.peito, 0.35), [0, 0.2, -0.02]), [0.23, 0.11, 0.26], { k: 0.26, cor: 'prata', so: 'M' }); // costas prateadas (1.8.4: mais escuras, não estouram sob sol forte)
     return fim(K, { celula: 0.018,
-      cores: { base: '#2a2624', dorso: '#221f1d', ventre: '#363130', escuro: '#151312', nariz: '#151312', rosto: '#1f1c1b', pele: '#1b1817', prata: '#625e59', sujeira: '#3e342a' },
+      cores: { base: '#2a2624', dorso: '#221f1d', ventre: '#363130', escuro: '#151312', nariz: '#151312', rosto: '#1f1c1b', pele: '#1b1817', prata: '#4f4b47', sujeira: '#3e342a' },
       camadas: { dorso: { forca: 0.3 }, sujeira: { altura: 0.12, forca: 0.3 }, variacao: 0.08 } });
   },
   hipopotamo: (P, alto) => {
@@ -354,7 +354,27 @@ function human() {
       veterinario: { tags: ['jaleco'], cores: { camisa: '#f2f2f0', calca: '#3c5a7a', chapeu: '#fff', sapato: '#222', pele: '#a8775a', cabelo: '#1c1410' } },
       faxineiro: { tags: [], cores: { camisa: '#2f62a8', calca: '#2f62a8', chapeu: '#2f62a8', sapato: '#222', pele: '#e0b394', cabelo: '#5a3a22' } },
       seguranca: { tags: ['bone'], cores: { camisa: '#22262b', calca: '#1a1d21', chapeu: '#111', sapato: '#111', pele: '#8a5a3e', cabelo: '#111' } },
-    } };
+    }, ultra: humanoUltra() };
+}
+// 1.8.4: funcionários no Ultra: rosto, mãos, roupa com dobras e uniforme por função; 2 aparências por função (pele e cabelo)
+function humanoUltra() {
+  const K = UA.humano();
+  const comum = { branco: '#f2efe8', elastico: '#b03a48', sujeira: '#6e5a45', escuro: '#15171a', botao: '#d8d2c0', metal: '#c9a24a' };
+  const ROUPA = {
+    tratador: { tags: ['tratador', 'social', 'curta', 'bota'], cores: { camisa: '#5f7f3a', camisa2: '#4f6b2f', manga: '#5f7f3a', calca: '#a08f62', calca2: '#8a7a52', chapeu: '#cbb486', faixa: '#5a4630', sapato: '#5b3b22', sapato2: '#3e2816', sola: '#2a1d14', cinto: '#4a3322', botao: '#4a5a2a' } },
+    veterinario: { tags: ['veterinario', 'longa'], cores: { camisa: '#f3f3f0', jaleco: '#f3f3f0', jaleco2: '#d9dad6', manga: '#f3f3f0', manga2: '#e2e2de', calca: '#3f8f8a', esteto: '#2b2d30', metal: '#c8ccd0', 'crachá': '#3c6db0', sapato: '#e9e9e6', sola: '#8c9396', cinto: '#2b2b2b' } },
+    faxineiro: { tags: ['faxineiro', 'curta', 'bota'], cores: { camisa: '#e6e3da', manga: '#e6e3da', calca: '#2f62a8', calca2: '#264f88', chapeu: '#2f62a8', chapeu2: '#264f88', sapato: '#f2c230', sapato2: '#d9a91f', sola: '#3a3a3a', cinto: '#264f88', metal: '#cfd4d8', mao: '#f2c230' } },
+    seguranca: { tags: ['seguranca', 'social', 'longa', 'bota'], cores: { camisa: '#2b3a55', camisa2: '#22304a', manga: '#2b3a55', manga2: '#22304a', calca: '#1d2433', chapeu: '#161b26', chapeu2: '#0f131a', metal: '#d6b14a', botao: '#d6b14a', sapato: '#141414', sapato2: '#0c0c0c', sola: '#0a0a0a', cinto: '#121212' } },
+    subgerente: { tags: ['social', 'longa'], cores: { camisa: '#7b2d2d', camisa2: '#662424', manga: '#7b2d2d', manga2: '#662424', calca: '#2f3238', sapato: '#2a1c14', sola: '#140d09', cinto: '#1d1410', botao: '#e8e0d0', metal: '#c9c2b4' } },
+  };
+  const GENTE = { tratador: [['#c99673', '#2b1d14', 'curto'], ['#7a5038', '#1a1410', 'longo']], veterinario: [['#a8775a', '#1c1410', 'longo'], ['#5c3b28', '#151010', 'cacheado']],
+    faxineiro: [['#e0b394', '#5a3a22', 'curto'], ['#6b452f', '#151010', 'curto']], seguranca: [['#8a5a3e', '#111111', 'curto'], ['#d9a984', '#3a2416', 'longo']], subgerente: [['#c48f6a', '#3a2a1e', 'curto'], ['#9b6a4c', '#1d1612', 'longo']] };
+  const tom = (h, k) => '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * k[(i - 1) / 2])).toString(16).padStart(2, '0')).join('');
+  const variantes = {};
+  for (const [f, R0] of Object.entries(ROUPA)) GENTE[f].forEach(([pele, cabelo, corte], i) => {
+    variantes[f + (i ? '2' : '')] = { tags: [...R0.tags, corte], cores: { ...comum, mao: pele, ...R0.cores, pele, cabelo, bochecha: tom(pele, [1.02, 0.97, 0.96]), labio: tom(pele, [0.86, 0.66, 0.66]) } };
+  });
+  return { celula: 0.012, corNitida: 0.4, ossos: K.ossos, formas: K.formas, extras: K.extras, cores: {}, camadas: { sujeira: { altura: 0.1, forca: 0.3 }, variacao: 0.03 }, variantes };
 }
 M.humano = human();
 for (const [k, v] of Object.entries(M)) writeFileSync(`src/content/modelos/${k}.json`, JSON.stringify(v, null, 1));

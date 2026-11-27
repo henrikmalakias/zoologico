@@ -242,13 +242,19 @@ export function juba(K, info, U = {}) {
     const len = 0.06 + rnd() * 0.09, r0 = 0.045 + rnd() * 0.02;
     cap(t < 0.45 ? 'pescoco' : 'pescoco2', base, add(base, mul(d, len)), r0, 0.012, { k: 0.035, cor: t < 0.45 || Math.abs(phi) > 2.2 ? 'jubaEscura' : rnd() < 0.3 ? 'jubaEscura' : 'juba', so, pelo: 3 });
   }
-  // moldura em volta da cara
-  const sk = info.skull, f = info.hp(0, 0, 1).map((v, i) => v - sk[i]);
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * Math.PI * 2, rr = 0.16 + rnd() * 0.02;
-    const radial = norm(add([Math.cos(a), 0, 0], mul(info.hp(0, 1, 0).map((v, k) => v - sk[k]), Math.sin(a))));
-    const base = add(info.hp(0, 0, -0.06), mul(radial, rr)), d = norm(add(mul(radial, 1), add(mul(f, -0.6), [0, -0.35, 0])));
-    cap('cabeca', base, add(base, mul(d, 0.05 + rnd() * 0.05)), 0.04 + rnd() * 0.012, 0.014, { k: 0.03, cor: 'jubaClara', so, pelo: 2.2 });
+  // moldura em volta da cara: só dos lados e embaixo (1.8.4: em cima ficava como um capuz cobrindo a testa e as orelhas)
+  const sk = info.skull, f = info.hp(0, 0, 1).map((v, i) => v - sk[i]), upF = info.hp(0, 1, 0).map((v, k) => v - sk[k]);
+  for (let i = 0; i < 40; i++) {
+    const lado = i % 2 ? 1 : -1, th = 0.34 * Math.PI + (Math.floor(i / 2) / 19) * 0.66 * Math.PI, a = Math.PI / 2 + lado * th;
+    const baixo = Math.max(0, -Math.sin(a)), rr = 0.135 + rnd() * 0.02 - baixo * 0.015;
+    const radial = norm(add([Math.cos(a), 0, 0], mul(upF, Math.sin(a))));
+    const base = add(info.hp(0, -0.01, -0.035), mul(radial, rr)), d = norm(add(mul(radial, 1), add(mul(f, -0.5), [0, -0.45 - baixo * 0.6, 0])));
+    cap('cabeca', base, add(base, mul(d, 0.06 + baixo * 0.05 + rnd() * 0.05)), 0.038 + rnd() * 0.012, 0.013, { k: 0.03, cor: baixo > 0.5 && rnd() < 0.5 ? 'juba' : 'jubaClara', so, pelo: 2.2 });
+  }
+  // atrás das orelhas: a juba começa ali (a testa fica com o pelo curto da cabeça)
+  for (let i = 0; i < 14; i++) {
+    const x = (i / 13 - 0.5) * 0.26, base = info.hp(x, 0.07 + rnd() * 0.03, -0.14 - rnd() * 0.03), d = norm(add(mul(f, -0.8), [x * 2, 0.35, 0]));
+    cap('cabeca', base, add(base, mul(d, 0.06 + rnd() * 0.04)), 0.04 + rnd() * 0.01, 0.014, { k: 0.03, cor: 'juba', so, pelo: 2.6 });
   }
 }
 
@@ -546,6 +552,154 @@ export function flamingo(alto) {
     cap('perna' + s + '2', [x, 0.51, -0.03], [x, 0.04, 0], 0.014, 0.013, { k: 0.008, cor: 'perna' });
     eli('perna' + s + '3', [x, 0.012, 0.045], [0.04, 0.008, 0.06], { k: 0.01, cor: 'perna' });
     for (const a of [-0.45, 0, 0.45]) cap('perna' + s + '3', [x, 0.02, 0.0], [x + Math.sin(a) * 0.08, 0.008, Math.cos(a) * 0.09], 0.009, 0.006, { k: 0.008, cor: 'perna' });
+  }
+  return K;
+}
+
+// ---------------- funcionários (1.8.4): rosto, mãos, roupa com dobras e uniforme por função ----------------
+// Mesmos ossos do Alto + coluna e pescoço (o Ultra anima o tronco e a cabeça separados).
+// Tags (so): função (tratador, veterinario, faxineiro, seguranca), cabelo (curto, longo, cacheado), manga (curta).
+export function humano() {
+  const K = kit(), { eli, cap, sub } = K, B = K.bone;
+  B('raiz', null, [0, 0, 0]); B('quadril', 'raiz', [0, 0.95, 0]); B('coluna', 'quadril', [0, 1.1, 0]); B('peito', 'coluna', [0, 1.28, 0]);
+  B('pescoco', 'peito', [0, 1.45, 0]); B('cabeca', 'pescoco', [0, 1.54, 0.005]);
+  for (const [sx, s] of [[-1, 'E'], [1, 'D']]) {
+    B('braco' + s + '1', 'peito', [sx * 0.2, 1.41, 0]); B('braco' + s + '2', 'braco' + s + '1', [sx * 0.23, 1.14, -0.005]); B('mao' + s, 'braco' + s + '2', [sx * 0.245, 0.885, 0.018]);
+    B('perna' + s + '1', 'quadril', [sx * 0.095, 0.93, 0]); B('perna' + s + '2', 'perna' + s + '1', [sx * 0.095, 0.5, 0.012]); B('pe' + s, 'perna' + s + '2', [sx * 0.095, 0.085, -0.01]);
+  }
+  const o = (so, x = {}) => ({ so, ...x });
+  // dobras do pano em relevo (sulcos finos furavam a malha)
+  const dobra = (osso, c, r, cor, x = {}) => eli(osso, c, [r[0], r[1] * 0.8, r[2] * 0.6], { k: 0.016, cor, ...x });
+  // ---- tronco (camisa) ----
+  eli('quadril', [0, 0.965, 0], [0.163, 0.11, 0.105], { k: 0.05, cor: 'calca' });
+  eli('coluna', [0, 1.1, 0.004], [0.142, 0.13, 0.098], { k: 0.06, cor: 'camisa' }); // barriga e cintura (achatadas na frente)
+  eli('peito', [0, 1.3, 0.008], [0.172, 0.12, 0.105], { k: 0.06, cor: 'camisa' });
+  eli('peito', [0, 1.415, -0.012], [0.13, 0.05, 0.08], { k: 0.05, cor: 'camisa' }); // trapézio
+  for (const sx of [-1, 1]) {
+    eli('peito', [sx * 0.168, 1.395, 0], [0.068, 0.058, 0.07], { k: 0.04, cor: 'camisa' }); // ombro
+    eli('peito', [sx * 0.07, 1.32, 0.09], [0.07, 0.055, 0.035], { k: 0.04, cor: 'camisa' }); // peitoral
+  }
+  // dobras da camisa: na cintura (por cima do cinto), nas axilas e nas costas
+  for (const sx of [-1, 1]) {
+    dobra('coluna', [sx * 0.1, 1.07, 0.142], [0.04, 0.007, 0.008], 'camisa', { rot: [0, 0, sx * 0.35] });
+  }
+  eli('quadril', [0, 1.035, 0], [0.153, 0.021, 0.106], { k: 0.012, cor: 'cinto' }); // cinto
+  eli('quadril', [0, 1.035, 0.105], [0.022, 0.016, 0.008], { k: 0.006, cor: 'metal' }); // fivela
+  // camisa de botão (tratador, segurança): carcela, botões, gola e bolsos com aba
+  for (const f of ['social']) {
+    eli('peito', [0, 1.26, 0.118], [0.011, 0.15, 0.006], o(f, { k: 0.008, cor: 'camisa2' }));
+    for (const y of [1.36, 1.27, 1.18, 1.1]) eli(y > 1.2 ? 'peito' : 'coluna', [0, y, 0.124], [0.006, 0.006, 0.004], o(f, { k: 0.003, cor: 'botao' }));
+    for (const sx of [-1, 1]) {
+      eli('peito', [sx * 0.045, 1.448, 0.055], [0.045, 0.018, 0.035], o(f, { k: 0.012, cor: 'camisa', rot: [0.5, 0, sx * 0.5] })); // gola
+      eli('peito', [sx * 0.085, 1.29, 0.118], [0.04, 0.042, 0.009], o(f, { k: 0.008, cor: 'camisa' })); // bolso
+      eli('peito', [sx * 0.085, 1.325, 0.124], [0.042, 0.012, 0.008], o(f, { k: 0.006, cor: 'camisa2' })); // aba do bolso
+    }
+  }
+  // segurança: distintivo dourado, ombreiras, rádio no cinto
+  eli('peito', [-0.085, 1.37, 0.128], [0.018, 0.02, 0.006], o('seguranca', { k: 0.004, cor: 'metal' }));
+  for (const sx of [-1, 1]) eli('peito', [sx * 0.15, 1.43, 0], [0.055, 0.01, 0.035], o('seguranca', { k: 0.006, cor: 'camisa2', rot: [0, 0, -sx * 0.3] }));
+  eli('quadril', [0.135, 1.0, 0.06], [0.02, 0.042, 0.016], o('seguranca', { k: 0.008, cor: 'escuro' }));
+  cap('quadril', [0.14, 1.04, 0.06], [0.14, 1.08, 0.065], 0.005, 0.004, o('seguranca', { k: 0.003, cor: 'escuro' })); // antena
+  // veterinário: jaleco branco até a coxa (abas presas nas coxas para acompanhar o passo), lapela, bolsos e estetoscópio
+  eli('coluna', [0, 1.1, 0.004], [0.158, 0.15, 0.116], o('veterinario', { k: 0.05, cor: 'jaleco' }));
+  eli('peito', [0, 1.3, 0.012], [0.186, 0.124, 0.12], o('veterinario', { k: 0.05, cor: 'jaleco' }));
+  eli('quadril', [0, 0.95, 0], [0.18, 0.12, 0.122], o('veterinario', { k: 0.05, cor: 'jaleco' }));
+  eli('quadril', [0, 0.8, 0.0], [0.19, 0.17, 0.135], o('veterinario', { k: 0.06, cor: 'jaleco' })); // saia do jaleco
+  eli('quadril', [0, 0.8, 0.137], [0.006, 0.17, 0.006], o('veterinario', { k: 0.008, cor: 'jaleco2' })); // abertura da frente
+  for (const [sx, s] of [[-1, 'E'], [1, 'D']]) {
+    eli('perna' + s + '1', [sx * 0.085, 0.76, 0.0], [0.1, 0.1, 0.11], o('veterinario', { k: 0.06, cor: 'jaleco' })); // aba do jaleco presa na coxa
+    eli('peito', [sx * 0.052, 1.355, 0.118], [0.032, 0.075, 0.009], o('veterinario', { k: 0.008, cor: 'jaleco2', rot: [0.1, 0, sx * 0.38] })); // lapela
+
+    cap('peito', [sx * 0.075, 1.45, 0.02], [sx * 0.065, 1.4, 0.1], 0.0065, 0.0065, o('veterinario', { k: 0.004, cor: 'esteto' }));
+    cap('peito', [sx * 0.065, 1.4, 0.1], [sx * 0.04, 1.27, 0.128], 0.0065, 0.006, o('veterinario', { k: 0.004, cor: 'esteto' }));
+  }
+  eli('peito', [0, 1.385, 0.12], [0.03, 0.05, 0.006], o('veterinario', { k: 0.006, cor: 'calca' })); // decote do pijama cirúrgico
+  eli('peito', [0.03, 1.245, 0.132], [0.02, 0.02, 0.009], o('veterinario', { k: 0.004, cor: 'metal' })); // campânula
+  eli('peito', [-0.09, 1.31, 0.128], [0.03, 0.012, 0.004], o('veterinario', { k: 0.003, cor: 'crachá' }));
+  // faxineiro: macacão (peitilho, alças, bolso) por cima da camiseta
+  eli('peito', [0, 1.22, 0.088], [0.11, 0.1, 0.024], o('faxineiro', { k: 0.02, cor: 'calca' }));
+  eli('coluna', [0, 1.06, 0.004], [0.152, 0.1, 0.106], o('faxineiro', { k: 0.03, cor: 'calca' }));
+  eli('peito', [0, 1.215, 0.11], [0.045, 0.032, 0.005], o('faxineiro', { k: 0.006, cor: 'calca2' }));
+  for (const sx of [-1, 1]) {
+    cap('peito', [sx * 0.085, 1.3, 0.12], [sx * 0.095, 1.44, 0.04], 0.016, 0.016, o('faxineiro', { k: 0.008, cor: 'calca' }));
+    cap('peito', [sx * 0.095, 1.44, 0.04], [sx * 0.07, 1.25, -0.115], 0.016, 0.016, o('faxineiro', { k: 0.008, cor: 'calca' }));
+  }
+  // ---- pescoço e cabeça ----
+  cap('pescoco', [0, 1.42, 0.0], [0, 1.535, 0.012], 0.05, 0.046, { k: 0.03, cor: 'pele' });
+  eli('peito', [0, 1.44, 0.0], [0.07, 0.022, 0.065], { k: 0.015, cor: 'camisa' }); // gola redonda
+  eli('cabeca', [0, 1.635, -0.006], [0.082, 0.1, 0.094], { k: 0.03, cor: 'pele' }); // crânio
+  eli('cabeca', [0, 1.578, 0.036], [0.066, 0.05, 0.064], { k: 0.03, cor: 'pele' }); // mandíbula
+  eli('cabeca', [0, 1.548, 0.074], [0.026, 0.02, 0.02], { k: 0.015, cor: 'pele' }); // queixo
+  eli('cabeca', [0, 1.662, 0.078], [0.062, 0.014, 0.02], { k: 0.015, cor: 'pele' }); // sobrancelhas (osso)
+  cap('cabeca', [0, 1.645, 0.088], [0, 1.603, 0.106], 0.011, 0.017, { k: 0.012, cor: 'pele' }); // nariz
+  for (const sx of [-1, 1]) {
+    eli('cabeca', [sx * 0.046, 1.6, 0.062], [0.03, 0.026, 0.026], { k: 0.02, cor: 'bochecha' }); // bochecha
+    eli('cabeca', [sx * 0.011, 1.6, 0.1], [0.009, 0.007, 0.008], { k: 0.006, cor: 'pele' }); // asa do nariz
+    sub('cabeca', [sx * 0.032, 1.641, 0.091], [0.019, 0.012, 0.012], { k: 0.012 }); // órbita
+    eli('cabeca', [sx * 0.032, 1.639, 0.083], [0.0145, 0.0095, 0.009], { k: 0.004, cor: 'branco' }); // olho
+    eli('cabeca', [sx * 0.034, 1.659, 0.092], [0.021, 0.0055, 0.009], { k: 0.004, cor: 'cabelo', rot: [0, 0, -sx * 0.12] }); // sobrancelha
+    eli('cabeca', [sx * 0.083, 1.626, 0.002], [0.013, 0.029, 0.021], { k: 0.01, cor: 'pele' }); // orelha
+    sub('cabeca', [sx * 0.092, 1.626, 0.006], [0.006, 0.018, 0.012], { k: 0.006 });
+    K.extras.push({ tipo: 'olho', osso: 'cabeca', pos: R([sx * 0.032, 1.639, 0.0905]), r: 0.0072 });
+  }
+  eli('cabeca', [0, 1.579, 0.094], [0.025, 0.0075, 0.011], { k: 0.006, cor: 'labio' }); // boca
+  // cabelo
+  eli('cabeca', [0, 1.688, -0.016], [0.088, 0.083, 0.097], o('curto', { k: 0.015, cor: 'cabelo' }));
+  eli('cabeca', [0, 1.688, -0.016], [0.09, 0.085, 0.099], o('longo', { k: 0.015, cor: 'cabelo' }));
+  cap('cabeca', [0, 1.66, -0.1], [0, 1.53, -0.118], 0.034, 0.016, o('longo', { k: 0.02, cor: 'cabelo' })); // rabo de cavalo
+  eli('cabeca', [0, 1.665, -0.097], [0.022, 0.018, 0.016], o('longo', { k: 0.006, cor: 'elastico' }));
+  eli('cabeca', [0, 1.7, -0.018], [0.098, 0.09, 0.104], o('cacheado', { k: 0.02, cor: 'cabelo', ruido: 0.007 }));
+  for (const sx of [-1, 1]) eli('cabeca', [sx * 0.077, 1.6, -0.01], [0.01, 0.03, 0.02], o('curto', { k: 0.01, cor: 'cabelo' })); // costeleta
+  // chapéus: safári (tratador) e boné (faxineiro, segurança)
+  cap('cabeca', [0, 1.7, -0.008], [0, 1.775, -0.01], 0.094, 0.082, o('tratador', { k: 0.02, cor: 'chapeu' }));
+  eli('cabeca', [0, 1.702, -0.008], [0.165, 0.012, 0.168], o('tratador', { k: 0.01, cor: 'chapeu' }));
+  eli('cabeca', [0, 1.716, -0.008], [0.096, 0.012, 0.1], o('tratador', { k: 0.006, cor: 'faixa' }));
+  sub('cabeca', [0, 1.785, -0.01], [0.012, 0.012, 0.07], o('tratador', { k: 0.015 }));
+  for (const f of ['faxineiro', 'seguranca']) {
+    eli('cabeca', [0, 1.712, -0.006], [0.092, 0.052, 0.1], o(f, { k: 0.015, cor: 'chapeu' }));
+    eli('cabeca', [0, 1.69, 0.1], [0.072, 0.009, 0.062], o(f, { k: 0.006, cor: 'chapeu', rot: [0.12, 0, 0] }));
+    eli('cabeca', [0, 1.765, -0.006], [0.01, 0.006, 0.01], o(f, { k: 0.004, cor: 'chapeu2' }));
+  }
+  eli('cabeca', [0, 1.73, 0.092], [0.017, 0.017, 0.006], o('seguranca', { k: 0.004, cor: 'metal' }));
+  // ---- braços e mãos ----
+  for (const [sx, s] of [[-1, 'E'], [1, 'D']]) {
+    const b1 = 'braco' + s + '1', b2 = 'braco' + s + '2', m = 'mao' + s;
+    cap(b1, [sx * 0.2, 1.4, 0], [sx * 0.23, 1.15, -0.005], 0.047, 0.04, { k: 0.03, cor: 'pele' });
+    eli(b1, [sx * 0.212, 1.3, 0.008], [0.046, 0.07, 0.048], { k: 0.03, cor: 'pele' }); // bíceps
+    cap(b2, [sx * 0.23, 1.14, -0.005], [sx * 0.245, 0.9, 0.016], 0.042, 0.03, { k: 0.025, cor: 'pele' });
+    eli(b2, [sx * 0.234, 1.08, 0.0], [0.04, 0.06, 0.042], { k: 0.025, cor: 'pele' }); // antebraço
+    // manga curta (tratador, faxineiro) e comprida (veterinário, segurança)
+    cap(b1, [sx * 0.2, 1.405, 0], [sx * 0.217, 1.27, 0.002], 0.059, 0.055, o('curta', { k: 0.02, cor: 'manga' }));
+    dobra(b1, [sx * 0.214, 1.31, 0.052], [0.03, 0.007, 0.008], 'manga', o('curta', { rot: [0, 0, sx * 0.3] }));
+    for (const f of ['longa']) {
+      cap(b1, [sx * 0.2, 1.405, 0], [sx * 0.232, 1.14, -0.004], 0.058, 0.05, o(f, { k: 0.02, cor: 'manga' }));
+      cap(b2, [sx * 0.232, 1.14, -0.004], [sx * 0.244, 0.925, 0.014], 0.049, 0.04, o(f, { k: 0.02, cor: 'manga' }));
+      eli(b2, [sx * 0.244, 0.93, 0.014], [0.042, 0.016, 0.042], o(f, { k: 0.008, cor: 'manga2' })); // punho
+      dobra(b2, [sx * 0.233, 1.125, 0.048], [0.032, 0.007, 0.008], 'manga', o(f, { rot: [0, 0, sx * 0.25] })); // dobras do cotovelo
+      dobra(b1, [sx * 0.222, 1.2, 0.052], [0.03, 0.007, 0.008], 'manga', o(f, { rot: [0, 0, sx * 0.3] }));
+    }
+    // mão: palma, 4 dedos levemente dobrados e polegar
+    eli(m, [sx * 0.247, 0.848, 0.022], [0.019, 0.042, 0.038], { k: 0.012, cor: 'mao' });
+    for (let i = 0; i < 4; i++) { const zc = 0.022 + (1.5 - i) * 0.0172, len = [0.05, 0.056, 0.053, 0.044][i];
+      cap(m, [sx * 0.248, 0.812, zc], [sx * 0.243, 0.812 - len * 0.62, zc + 0.002], 0.0088, 0.0082, { k: 0.005, cor: 'mao' });
+      cap(m, [sx * 0.243, 0.812 - len * 0.62, zc + 0.002], [sx * 0.232, 0.812 - len, zc + 0.006], 0.0082, 0.0072, { k: 0.004, cor: 'mao' }); }
+    cap(m, [sx * 0.24, 0.86, 0.05], [sx * 0.232, 0.825, 0.07], 0.0115, 0.0095, { k: 0.006, cor: 'mao' }); // polegar
+  }
+  // ---- pernas ----
+  for (const [sx, s] of [[-1, 'E'], [1, 'D']]) {
+    const p1 = 'perna' + s + '1', p2 = 'perna' + s + '2', pe = 'pe' + s;
+    cap(p1, [sx * 0.095, 0.93, 0], [sx * 0.095, 0.52, 0.012], 0.078, 0.056, { k: 0.04, cor: 'calca' });
+    eli(p1, [sx * 0.1, 0.77, 0.01], [0.075, 0.12, 0.078], { k: 0.04, cor: 'calca' }); // coxa
+    cap(p2, [sx * 0.095, 0.5, 0.012], [sx * 0.095, 0.13, -0.006], 0.055, 0.044, { k: 0.03, cor: 'calca' });
+    eli(p2, [sx * 0.095, 0.37, -0.018], [0.05, 0.09, 0.052], { k: 0.03, cor: 'calca' }); // panturrilha
+    dobra(p2, [sx * 0.095, 0.5, 0.066], [0.045, 0.007, 0.008], 'calca'); // dobras no joelho
+    eli(p1, [sx * 0.16, 0.7, 0.0], [0.022, 0.055, 0.048], o('tratador', { k: 0.01, cor: 'calca2' })); // bolso lateral
+    eli(p1, [sx * 0.165, 0.735, 0.0], [0.024, 0.012, 0.05], o('tratador', { k: 0.006, cor: 'calca2' }));
+    // bota (tratador, segurança, galocha do faxineiro) ou sapato
+    cap(pe, [sx * 0.095, 0.25, -0.006], [sx * 0.095, 0.07, -0.006], 0.05, 0.052, o('bota', { k: 0.02, cor: 'sapato' }));
+    eli(pe, [sx * 0.095, 0.25, -0.006], [0.054, 0.012, 0.054], o('bota', { k: 0.006, cor: 'sapato2' }));
+    eli(pe, [sx * 0.095, 0.05, 0.04], [0.05, 0.042, 0.118], { k: 0.02, cor: 'sapato' });
+    eli(pe, [sx * 0.095, 0.013, 0.04], [0.054, 0.013, 0.124], { k: 0.008, cor: 'sola' });
   }
   return K;
 }

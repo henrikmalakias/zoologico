@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.3b
+# Projeto Zoológico — v1.8.4
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -136,3 +136,14 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Save: continua no SCHEMA 12 (tipos novos de obra dentro de `s.obras` e o campo opcional `h.rapido.lago`); save da 1.8.3 carrega igual. Contrato de DLC sem campo novo (espécie de DLC sem `agua` também ganha o Com lago).
 - Testes: `tests/v183b_demolir.test.js` (124 verificações) e `tests/v183b_demolir_browser.py` (usa a build da 1.8.3 em :8766 para gerar o save antigo).
 
+
+## Animação e funcionários no Ultra (1.8.4)
+- `src/render/animUltra.js` (novo): `animateUltraAnimal(o, a, dt, info)` e `animateUltraHuman(o, dt, info, acao, t)`, usados só com as malhas do Ultra (o Alto continua com `animateSDFAnimal`/`animateSDFHuman`). `info = { sd, moving, v, base, eco, lama }`: `v` é a velocidade medida no desenho (world.js) e `base` a velocidade normal da espécie × `world.moveMul` (ritmo do relógio, posto por main.js).
+- Passo: a fase do ciclo anda `v·dt / passada` (passada = 2·amp·perna/duty), então o casco fica parado no apoio; cada pata tem avanço (ombro/quadril), dobra na volta (carpo/boleto na frente; joelho e jarrete atrás, com `jarrete`/`boleto` menores nos paquidermes) e o casco de pé no apoio (`casco`). O corpo desce pela queda média das patas no chão (`queda`), inclina (`pitch`), sobe no trote/galope (`bob`), balança de lado (`roll`) e a coluna dobra no galope de felino (`flex`).
+- Andaduras (`G`) e sequências (`SEQ`): passo lateral, marcha da girafa, trote, galope transverso, rotativo (felino), salto (primatas/girafa), passo pesado e "ambl" do elefante, nós dos dedos do gorila. `SP` diz quais 3 andaduras cada espécie usa; `escolheAndadura(rel, atual)` troca por velocidade relativa (0,9/1,3 subindo, 0,8/1,2 descendo) e a troca é misturada em ~0,3 s. Espécie de DLC sem entrada usa `PADRAO`.
+- Extras: `drink` vira pose de beber (girafa abre as pernas, elefante mergulha e leva a tromba à boca, leão agacha e lambe); banho (`bath`) de elefante/rinoceronte/hipopótamo: world.js decide `lama` (1 = rola na beira rasa, 2 = elefante esguicha) e guarda `e.mud` (some em 160 s); `mudMaterial` (ultra.js) pinta a lama em 3 estágios; `fxJato`/`tickJato` (world.js) soltam as gotas pela ponta da tromba (um InstancedMesh de 220; desligado na Economia).
+- Funcionários: bloco `ultra` em humano.json (gerado por `humano()` em tools/ultra-anatomia.mjs e `humanoUltra()` em tools/gerar-modelos.mjs): ossos do Alto + `coluna` e `pescoco`, célula 0,012, `corNitida` 0,4 (cores sem borrar entre roupa e pele; `buildMesh` usa `spec.corNitida`), tags por função/cabelo/manga/camisa social/bota e 2 variantes por função (`tratador`, `tratador2`...). world.js pede `humano:<variante>:u` só no Ultra (`pessoaU`) e usa o do Alto enquanto o do Ultra é gerado.
+- Cache: `GENU = 'u5'` só para as chaves `:u`; o Alto continua em `g4` (nada é refeito no aparelho para quem joga no Alto).
+- Ajustes da 1.8.2: juba sem mechas na testa (moldura só dos lados e embaixo, mechas atrás das orelhas), `prata` do gorila `#4f4b47`, macaco com corpo escuro e rosto/barriga claros.
+- Save: nada novo (SCHEMA 12). Contrato de DLC sem campo novo.
+- Testes: `tests/v184.test.js`, `tests/v184_anim.py` (animais andando/correndo/bebendo/no banho e funcionários no jogo, câmera de lado) e `tests/viewer/anim.html` (tira de poses: `?sp=zebra&rel=1.8&n=5`).

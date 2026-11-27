@@ -336,3 +336,28 @@ export function leafMaterial(hex) {
     LEAF_MATS.set(hex, new THREE.MeshStandardMaterial({ map: leafTexture(tint), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 })); }
   return LEAF_MATS.get(hex);
 }
+
+// 1.8.4: lama no corpo depois do banho (elefante, rinoceronte, hipopótamo): marrom molhado da pata até o meio do corpo,
+// respingos nas costas; 3 estágios (fresca, secando, quase sumindo) em materiais separados, sem textura
+const LAMA = [null, { cor: [0.34, 0.21, 0.11], alt: 0.62, rough: 0.62, f: 0.95 }, { cor: [0.47, 0.35, 0.22], alt: 0.5, rough: 0.92, f: 0.85 }, { cor: [0.6, 0.51, 0.38], alt: 0.36, rough: 0.95, f: 0.6 }];
+export function mudMaterial(src, nivel, topo) {
+  const L = LAMA[nivel], m = src.clone(), base = src.onBeforeCompile, key0 = src.customProgramCacheKey?.() || '';
+  m.roughness = Math.min(1, L.rough); m.userData.lama = nivel;
+  m.onBeforeCompile = s2 => {
+    base?.call(src, s2);
+    s2.uniforms.uMudC = { value: L.cor }; s2.uniforms.uMudH = { value: L.alt * topo }; s2.uniforms.uMudF = { value: L.f };
+    s2.vertexShader = s2.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMudP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMudP = position;');
+    s2.fragmentShader = s2.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uMudC; uniform float uMudH; uniform float uMudF; varying vec3 vMudP;
+      float mh31(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float mn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(mix(mh31(i), mh31(i+vec3(1,0,0)), f.x), mix(mh31(i+vec3(0,1,0)), mh31(i+vec3(1,1,0)), f.x), f.y),
+                   mix(mix(mh31(i+vec3(0,0,1)), mh31(i+vec3(1,0,1)), f.x), mix(mh31(i+vec3(0,1,1)), mh31(i+vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float n = mn3(vMudP * 5.0) * 0.65 + mn3(vMudP * 17.0) * 0.35;
+          float m = 1.0 - smoothstep(uMudH - 0.12, uMudH + 0.05, vMudP.y + (n - 0.5) * 0.35);
+          m = max(m, smoothstep(0.66, 0.74, mn3(vMudP * 3.2 + 9.0)) * 0.85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uMudC * (0.8 + 0.4 * n), m * uMudF); }`);
+  };
+  m.customProgramCacheKey = () => key0 + 'lama';
+  return m;
+}

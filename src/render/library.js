@@ -5,6 +5,7 @@ import { cacheGet, cacheSet } from '../save/save.js';
 import { poseDe } from './models.js';
 const SPECS = import.meta.glob('../content/modelos/*.json', { eager: true, import: 'default' });
 export const GEN = 'g4'; // 1.8.2: malha própria do Ultra (chave especie:variante:u)
+export const GENU = 'u5'; // 1.8.4: só as malhas do Ultra mudaram (juba, gorila, macaco, funcionários); o Alto continua no cache g4
 export const spec = id => SPECS[`../content/modelos/${id}.json`];
 export class ModelLibrary {
   constructor(onReady) {
@@ -17,7 +18,7 @@ export class ModelLibrary {
     if (this.tpl.has(key) || this.pending.has(key)) return;
     const [id, variant, u] = key.split(':'); const sp = spec(id); if (!sp) return; const ultra = u === 'u';
     this.pending.add(key);
-    const ck = `${key}:${sp.versao}:${GEN}`;
+    const ck = `${key}:${sp.versao}:${ultra ? GENU : GEN}`;
     const job = { key, ck, spec: sp, variant, ultra };
     cacheGet(ck).then(m => { if (m && m.position) this.finish(key, m); else { this.queue.push(job); this.next(); } }).catch(() => { this.queue.push(job); this.next(); });
   }

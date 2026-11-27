@@ -106,7 +106,7 @@ export function ultraSpec(spec) {
   let formas = (u.formas || spec.formas).map(f => (f.ruido && !f.tufo && !u.formas ? { ...f, ruido: 0 } : f));
   if (!u.formas && spec.tipo !== 'humano') formas = formas.concat(juntasAuto(spec, formas));
   return { ...spec, celula: u.celula ?? spec.celula, formas, ossos: u.ossos || spec.ossos, extras: u.extras || spec.extras,
-    cores: { ...spec.cores, ...(u.cores || {}) }, padrao: u.padrao || spec.padrao, camadas: u.camadas || autoCamadas(spec), _ultra: true };
+    cores: { ...spec.cores, ...(u.cores || {}) }, padrao: u.padrao || spec.padrao, camadas: u.camadas || autoCamadas(spec), variantes: u.variantes || spec.variantes, corNitida: u.corNitida, _ultra: true };
 }
 // espécie sem bloco "ultra" (DLC): marca joelho, jarrete e boleto nas juntas das pernas e alarga o casco embaixo
 function juntasAuto(spec, formas) {
@@ -182,7 +182,7 @@ export function buildMesh(spec, variant = 'M', opts = {}) {
   // normais pelo gradiente, cores, oclusão e pesos
   const V = pos.length / 3, nor = new Float32Array(V * 3), col = new Float32Array(V * 3), si = new Uint16Array(V * 4), sw = new Float32Array(V * 4), pel = CM ? new Float32Array(V) : null;
   const boneIx = Object.fromEntries(spec.ossos.map((b, i) => [b.nome, i]));
-  const e = cell * 0.5, ao1 = cell * 3, ao2 = cell * 7, blend = cell * 1.2, sig = Math.max(0.012, cell * 2.5);
+  const e = cell * 0.5, ao1 = cell * 3, ao2 = cell * 7, blend = cell * (spec.corNitida ?? 1.2), sig = Math.max(0.012, cell * 2.5);
   const dist = new Float32Array(P.shapes.length);
   for (let v = 0; v < V; v++) {
     const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];

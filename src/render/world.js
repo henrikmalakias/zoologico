@@ -3,15 +3,16 @@ import { RuaView } from './rua.js';
 import { ObraView } from './obras.js';
 import { Kit, buildAnimal, animateAnimal, buildPerson, buildPlant, buildFacility, buildFurn, furnParts, groupParts, mergeStatic, mergeRig, buildVehicle, buildTool, buildCones, buildToca } from './models.js';
 import { tocaCenter, tocaAltura } from '../sim/tocas.js';
-import { ModelLibrary, animateSDFAnimal, animateSDFHuman } from './library.js';
+import { ModelLibrary, animateSDFAnimal, animateSDFHuman, spec as modelSpec } from './library.js';
+import { animateUltraAnimal, animateUltraHuman } from './animUltra.js';
 import { instance as sdfInstance } from './sdfThree.js';
 let LIB = null; export const library = () => (LIB ||= new ModelLibrary());
 import { content } from '../content/registry.js';
 import { MAP, TILE, HALF, idx, inMap, tileToWorld, AREAS, CW, heightAt, walkY, WATER_Y, bridgeTiles, isPathT, isPath, DIR_ROT } from '../sim/grid.js';
 import { edges } from '../sim/habshape.js';
-import { DRAFT } from '../sim/animals.js';
+import { DRAFT, speedOf } from '../sim/animals.js';
 import { hourOf } from '../sim/util.js';
-import { UltraSky, loadTerrainArrays, terrainData, fillTerrainData, terrainMaterial, waterNormalTexture, Grass, addFur, addSkinDetail, gradeMaterial } from './ultra.js';
+import { UltraSky, loadTerrainArrays, terrainData, fillTerrainData, terrainMaterial, waterNormalTexture, Grass, addFur, addSkinDetail, gradeMaterial, mudMaterial } from './ultra.js';
 // 1.7.2e: giro suave (menor arco, com velocidade máxima em rad/s) para animais, equipe e veículos não virarem de uma vez
 const giro = (cur, alvo, dt, taxa) => { if (cur === undefined) return alvo; const d = ((alvo - cur + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, m = taxa * dt; return Math.abs(d) <= m ? alvo : cur + Math.sign(d) * m; };
 const suave = f => f * f * (3 - 2 * f);
@@ -27,6 +28,15 @@ const SKY = { night: C3('#0d1a33'), dawn: C3('#e9a36a'), day: C3('#8fc6ea') };
 const VCOLS = ['#d64545', '#3a7bd5', '#f2c230', '#4caf50', '#9c27b0', '#ff8a3d', '#e0e0e0', '#26a69a'];
 
 // pele/pelo molhado no Ultra (1.7.2a): mais escuro e com mais brilho até secar
+// 1.8.4: lama no corpo (3 estágios) para os que rolam na lama no Ultra
+const LAMA_SP = new Set(['elefante', 'rinoceronte', 'hipopotamo']);
+function lamaMaterial(tpl, near, nivel) {
+  const key = 'lama' + nivel + (near ? 'N' : 'F'), U = tpl.userData; if (U[key]) return U[key];
+  const g = tpl.children[0].geometry; if (!g.boundingBox) g.computeBoundingBox();
+  return (U[key] = mudMaterial(near ? U.skinMat : U.farMat, nivel, g.boundingBox.max.y));
+}
+// funcionário no Ultra: 2 aparências por função (pele e cabelo), escolhidas pelo id
+const pessoaU = (st) => { const H = modelSpec('humano'), v = st.role + ((st.id * 7 + 3) % 2 ? '2' : ''); return H?.ultra?.variantes?.[v] ? 'humano:' + v + ':u' : H?.ultra?.variantes?.[st.role] ? 'humano:' + st.role + ':u' : null; };
 function wetMaterial(tpl, near) {
   const key = near ? 'wetNear' : 'wetFar', U = tpl.userData; if (U[key]) return U[key];
   const src = near ? U.skinMat : U.farMat, m = src.clone();
@@ -406,6 +416,7 @@ export class World {
       if (e && e.kind !== kind) { this.layers.animals.remove(e.o); freeMerged(e.o); e = null; }
       if (!e) { const o = tpl ? sdfInstance(tpl) : mergeRig(buildAnimal(this.kit, a.sp, a.sex === 'M', C.species[a.sp])); o.userData.kind = 'animal'; o.userData.id = a.id; o.position.set(a.x, 0, a.z); this.layers.animals.add(o); e = { o, px: a.x, pz: a.z, kind }; this.maps.animals.set(a.id, e); }
       const o = e.o, climbing = a.st === 'climb_up' || a.st === 'climb_down', moving = (Math.hypot(a.x - e.px, a.z - e.pz) > 0.002 || climbing) && dt > 0 && !a.carriedBy;
+      const vInst = dt > 0 ? Math.hypot(a.x - e.px, a.z - e.pz) / dt : 0; e.v = (e.v ?? vInst) + (Math.min(vInst, 30) - (e.v ?? vInst)) * Math.min(1, dt * 8);
       e.px = a.x; e.pz = a.z;
       const S = C.species[a.sp]; let sc = a.age < S.vida.adulto ? 0.5 + 0.5 * (a.age / S.vida.adulto) : 1;
       let x = a.x, z = a.z, rot = a.rot || 0, y = walkY(s, x, z) + (a.jy || 0) + (a.cy || 0) + (a.st === 'in_toca' ? 0.2 : 0);
@@ -420,25 +431,39 @@ export class World {
       if (a.carriedBy && (a.sp === 'girafa')) sc *= 0.75;
       o.scale.setScalar(sc);
       if (kind === 'sdf') {
-        animateSDFAnimal(o, a, dt, moving, a.sp);
+        let lama = 0;
+        if (tpl?.userData.ultra) {
+          // 1.8.4: banho de lama (rola na beira rasa) e elefante esguichando; a lama fica no corpo uns 2 a 3 minutos
+          if (a.st === 'bath' && LAMA_SP.has(a.sp) && !a.carriedBy) { e.bathT = (e.bathT || 0) + dt; const fundo = s.height ? WATER_Y - heightAt(s, a.x, a.z) : 0;
+            if (a.sp === 'elefante') lama = fundo < 1.2 && (e.bathT % 14) > 7 ? 1 : 2; else lama = fundo < (a.sp === 'hipopotamo' ? 0.6 : 0.9) ? 1 : 0;
+            if (lama === 1 && e.bathT > 1.5) e.mud = 1; }
+          else { e.bathT = 0; if (e.mud) e.mud = Math.max(0, e.mud - dt / 160); }
+          animateUltraAnimal(o, a, dt, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < S.vida.adulto ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama });
+        } else animateSDFAnimal(o, a, dt, moving, a.sp);
         if (tpl?.userData.ultra) { const d2 = this.camera.position.distanceToSquared(o.position), lim = this.eco ? 0.6 : 1, near = this.ultra && d2 < (e.near ? 1900 : 1500) * lim; e.near = near; for (const c of o.children) if (c.userData.fur) c.visible = near && (!c.userData.juba || d2 < (this.eco ? 500 : 1100)); /* 1.8.2: Economia encurta a distância do pelo e da juba */ const wet = this.ultra && (a._wet || 0) > 0.2 && !a.carriedBy;
-          o.children[0].material = this.ultra ? (wet ? wetMaterial(tpl, near) : near ? tpl.userData.skinMat : tpl.userData.farMat) : tpl.userData.baseMat; }
+          const nl = e.mud > 0.66 ? 1 : e.mud > 0.33 ? 2 : e.mud > 0.04 ? 3 : 0;
+          o.children[0].material = this.ultra ? (nl && !(wet && nl > 1) ? lamaMaterial(tpl, near, nl) : wet ? wetMaterial(tpl, near) : near ? tpl.userData.skinMat : tpl.userData.farMat) : tpl.userData.baseMat;
+          if (this.ultra && !this.eco && o.userData.sdf.jato && near && d2 < 2000) this.fxJato(o, dt); }
       } else animateAnimal(o, a, dt, moving);
     }
+    this.tickJato(dt);
     for (const [id, e] of this.maps.animals) if (!seen.has(id)) { this.layers.animals.remove(e.o); freeMerged(e.o); this.maps.animals.delete(id); }
     // equipe
     const ss = new Set();
     for (const st of s.staff) {
-      ss.add(st.id); const key = 'humano:' + st.role;
-      let tpl = null; if (L) { L.request(key); tpl = L.get(key); }
+      ss.add(st.id); const key = (this.ultra && pessoaU(st)) || 'humano:' + st.role;
+      let tpl = null; if (L) { L.request(key); tpl = L.get(key); if (!tpl && key.endsWith(':u')) { L.request('humano:' + st.role); tpl = L.get('humano:' + st.role); } } // enquanto o Ultra gera, usa o do Alto
+      if (tpl && key.endsWith(':u') && tpl === L.get(key)) { tpl.userData.pessoaU = true; if (!tpl.userData.grade) { tpl.userData.grade = true; gradeMaterial(tpl.children[0].material); } }
       const kind = tpl ? 'sdf' : 'proc';
       let e = this.maps.staff.get(st.id);
+      if (e && e.tpl !== tpl && tpl) { this.layers.staff.remove(e.o); if (e.tool) e.tool.parent?.remove(e.tool); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
       if (e && e.kind !== kind) { this.layers.staff.remove(e.o); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
-      if (!e) { const R = C.roles[st.role]; const o = tpl ? sdfInstance(tpl) : buildPerson(this.kit, R?.cor || '#888', st.role === 'seguranca' ? '#111' : st.role === 'tratador' ? '#6b8e23' : null); o.userData.kind = 'staff'; o.userData.id = st.id; this.layers.staff.add(o); e = { o, px: st.x, pz: st.z, kind, t: 0 }; this.maps.staff.set(st.id, e); }
+      if (!e) { const R = C.roles[st.role]; const o = tpl ? sdfInstance(tpl) : buildPerson(this.kit, R?.cor || '#888', st.role === 'seguranca' ? '#111' : st.role === 'tratador' ? '#6b8e23' : null); o.userData.kind = 'staff'; o.userData.id = st.id; this.layers.staff.add(o); e = { o, px: st.x, pz: st.z, kind, t: 0, tpl }; this.maps.staff.set(st.id, e); }
       // 1.7.3: em casa (folga) ou dentro do Centro de cuidados: não aparece
       if (st.fora || st.dentro) { e.o.visible = false; if (e.veh) e.veh.visible = false; e.px = st.x; e.pz = st.z; this.fxSparks(st.id, null); this.fxDart(st.id, null); continue; }
       if (e.veh) e.veh.visible = true;
       const t = st.task, mv = Math.hypot(st.x - e.px, st.z - e.pz), moving = mv > 0.002 && dt > 0;
+      e.v = (e.v ?? 0) + ((dt > 0 ? Math.min(20, mv / dt) : 0) - (e.v ?? 0)) * Math.min(1, dt * 8);
       e.px = st.x; e.pz = st.z; e.t += dt;
       const driving = st.veh && t && (t.phase === 'travel' || t.phase === 'return');
       // veículo
@@ -470,7 +495,8 @@ export class World {
         if (e.tool) e.tool.parent?.remove(e.tool); e.tool = null;
         if (tool) { e.tool = buildTool(this.kit, tool); e.tool.userData.tipo = tool; const hand = kind === 'sdf' ? e.o.userData.sdf.bones.maoD : e.o; if (kind !== 'sdf') e.tool.position.set(0.3, 0.95, 0.15); else e.tool.position.set(0, -0.05, 0.02); hand.add(e.tool); }
       }
-      if (kind === 'sdf') animateSDFHuman(e.o, dt, moving && !driving, action, this.t);
+      if (kind === 'sdf' && tpl?.userData.pessoaU) animateUltraHuman(e.o, dt, { moving: moving && !driving, v: e.v, base: 1.5 * (0.8 + 0.1 * (st.attrs?.rapidez ?? 3)) * (this.moveMul || 1), eco: this.eco }, action, this.t);
+      else if (kind === 'sdf') animateSDFHuman(e.o, dt, moving && !driving, action, this.t);
       else { e.o.position.y = sy + (moving ? Math.abs(Math.sin(this.t * 9)) * 0.06 : 0); e.o.userData.body.rotation.x = working ? 0.35 + Math.sin(this.t * 5) * 0.12 : 0; }
       // efeitos: faíscas, cones, dardo
       this.fxSparks(st.id, action === 'soldar' ? e.o : null, dt);
@@ -542,6 +568,30 @@ export class World {
     if (!at) { if (c) { this.scene.remove(c); this.fx.cones.delete(id); } return; }
     if (!c) { c = buildCones(this.kit); this.scene.add(c); this.fx.cones.set(id, c); }
     c.position.set(at.x, this._s ? heightAt(this._s, at.x, at.z) : 0, at.z); c.rotation.y = side === 'N' ? Math.PI : side === 'L' ? -Math.PI / 2 : side === 'O' ? Math.PI / 2 : 0;
+  }
+  // 1.8.4: gotas de água que o elefante esguicha pela tromba (só no Ultra, sem a Economia); um único InstancedMesh para todas
+  fxJato(o, dt) {
+    let J = this.fx.jato;
+    if (!J) { const N = 220, m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshStandardMaterial({ color: '#cfe6f2', roughness: 0.15, metalness: 0, transparent: true, opacity: 0.75, depthWrite: false }), N);
+      m.count = 0; m.frustumCulled = false; this.scene.add(m); J = this.fx.jato = { m, p: new Float32Array(N * 3), v: new Float32Array(N * 3), life: new Float32Array(N), n: N, i: 0, ativo: 0 }; }
+    const B = o.userData.sdf.bones, tip = B.tromba4; if (!tip) return;
+    o.updateMatrixWorld(); const w = tip.getWorldPosition(this._tmpV || (this._tmpV = new THREE.Vector3())), r = o.rotation.y;
+    const nov = Math.min(6, Math.ceil(dt * 90));
+    for (let k = 0; k < nov; k++) { const i = J.i; J.i = (J.i + 1) % J.n;
+      J.p[i * 3] = w.x; J.p[i * 3 + 1] = w.y; J.p[i * 3 + 2] = w.z;
+      const back = 1.2 + Math.random() * 1.6, sp = (Math.random() - 0.5) * 1.4; // para cima e para trás, sobre as costas
+      J.v[i * 3] = -Math.sin(r) * back + Math.cos(r) * sp; J.v[i * 3 + 1] = 2.2 + Math.random() * 1.6; J.v[i * 3 + 2] = -Math.cos(r) * back - Math.sin(r) * sp; J.life[i] = 1.1 + Math.random() * 0.4; }
+    J.ativo = 1.6;
+  }
+  tickJato(dt) {
+    const J = this.fx.jato; if (!J) return;
+    if (J.ativo <= 0) { J.m.count = 0; return; } J.ativo -= dt;
+    const m = new THREE.Matrix4(), sc = new THREE.Vector3(), q = new THREE.Quaternion(); let n = 0;
+    for (let i = 0; i < J.n; i++) { if (J.life[i] <= 0) continue; J.life[i] -= dt;
+      J.v[i * 3 + 1] -= 9.8 * dt; J.p[i * 3] += J.v[i * 3] * dt; J.p[i * 3 + 1] += J.v[i * 3 + 1] * dt; J.p[i * 3 + 2] += J.v[i * 3 + 2] * dt;
+      const g = this._s ? heightAt(this._s, J.p[i * 3], J.p[i * 3 + 2]) : 0; if (J.p[i * 3 + 1] < Math.max(g, WATER_Y)) { J.life[i] = 0; continue; }
+      const k = 0.6 + 0.6 * Math.min(1, J.life[i]); sc.set(k, k * 1.4, k); m.compose(new THREE.Vector3(J.p[i * 3], J.p[i * 3 + 1], J.p[i * 3 + 2]), q, sc); J.m.setMatrixAt(n++, m); }
+    J.m.count = n; J.m.instanceMatrix.needsUpdate = true;
   }
   fxDart(id, e, a, dt) {
     let d = this.fx.darts.get(id);

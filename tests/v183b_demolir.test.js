@@ -238,7 +238,7 @@ ok(semAgua.every(sp => !C.species[sp].agua), 'as 6 espécies sem lago obrigatór
   const nec = necessidade(s, 'okapi_t', true, true); ok(nec.lagoOpc && nec.agua === 6, 'espécie de DLC sem água também ganha o 💧 Com lago (sem campo novo no contrato)');
   delete C.species.okapi_t;
 }
-ok(APP_VERSION === '1.8.3b' && CHANGELOG[0].versao === '1.8.3b' && CHANGELOG[0].itens.length >= 5, 'versão 1.8.3b com novidades');
+ok(CHANGELOG.some(c => c.versao === '1.8.3b' && c.itens.length >= 5) && APP_VERSION >= '1.8.3b', 'versão 1.8.3b com novidades (ou mais nova)');
 const vnum = v => String(v).split('.').map(p => { const m = /^(\d+)([a-z]?)$/.exec(p); return m ? +m[1] + (m[2] ? (m[2].charCodeAt(0) - 96) / 100 : 0) : 0; });
 const cmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 ok(cmp('1.8.3b', '1.8.3') > 0 && cmp('1.8.3b', '1.8.4') < 0, 'checagem de atualização: 1.8.3 < 1.8.3b < 1.8.4');
