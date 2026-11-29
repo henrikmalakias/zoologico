@@ -1,6 +1,9 @@
 // Tutorial guiado: um balão com o próximo passo e uma seta/realce apontando onde tocar.
 // O progresso fica salvo em s.settings.tutorial; dá para pular e refazer pelo Menu > Ajuda.
 import { habInfo } from '../sim/animals.js';
+import { rico } from './painel.js';
+// 1.8.5: seta desenhada (no lugar do emoji de mão)
+const SETA = '<svg width="34" height="38" viewBox="0 0 34 38"><path d="M11 2h12v17h8L17 36 3 19h8z" fill="#ffd54f" stroke="#3b2414" stroke-width="3" stroke-linejoin="round"/></svg>';
 
 const btnText = (root, txt) => [...root.querySelectorAll('button')].find(b => b.textContent.includes(txt));
 const firstHab = s => s.habitats[0];
@@ -25,7 +28,7 @@ export class Tutorial {
   constructor(ui) {
     this.ui = ui; this.gestos = {}; this.base = { habs: 0 };
     this.ring = document.createElement('div'); this.ring.className = 'tut-ring hidden';
-    this.arrow = document.createElement('div'); this.arrow.className = 'tut-arrow hidden'; this.arrow.textContent = '👇';
+    this.arrow = document.createElement('div'); this.arrow.className = 'tut-arrow hidden'; this.arrow.innerHTML = SETA; this._seta = 'baixo';
     this.box = document.createElement('div'); this.box.className = 'tut-box hidden';
     ui.root.append(this.ring, this.arrow, this.box);
     this.cur = -1;
@@ -37,8 +40,8 @@ export class Tutorial {
   hide() { for (const e of [this.ring, this.arrow, this.box]) e.classList.add('hidden'); }
   render(P, i) {
     const b = this.box; b.replaceChildren();
-    const top = document.createElement('div'); top.className = 'tut-top'; top.textContent = P.fim ? '🎉 Tutorial' : `Tutorial · passo ${i + 1} de ${PASSOS.length - 1}`;
-    const p = document.createElement('div'); p.textContent = P.txt;
+    const top = document.createElement('div'); top.className = 'tut-top'; top.replaceChildren(rico(P.fim ? '🎉 Tutorial' : `Tutorial · passo ${i + 1} de ${PASSOS.length - 1}`, 16));
+    const p = rico(P.txt, 18, 'div');
     const row = document.createElement('div'); row.className = 'tut-row';
     const mk = (t, cls, fn) => { const x = document.createElement('button'); x.className = 'btn sm ' + cls; x.textContent = t; x.onclick = fn; row.append(x); };
     if (P.fim) mk('Concluir', '', () => this.skip());
@@ -61,7 +64,7 @@ export class Tutorial {
     if (!show || !show.isConnected || !show.offsetParent) { this.ring.classList.add('hidden'); this.arrow.classList.add('hidden'); this.place(null); return; }
     const r = show.getBoundingClientRect();
     Object.assign(this.ring.style, { left: r.left - 5 + 'px', top: r.top - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
-    const below = r.top < 150; this.arrow.textContent = below ? '👆' : '👇';
+    const below = r.top < 150; if (this._seta !== (below ? 'cima' : 'baixo')) { this._seta = below ? 'cima' : 'baixo'; this.arrow.style.transform = below ? 'translateX(-50%) rotate(180deg)' : ''; }
     Object.assign(this.arrow.style, { left: r.left + r.width / 2 + 'px', top: (below ? r.bottom + 4 : r.top - 40) + 'px' });
     this.ring.classList.remove('hidden'); this.arrow.classList.remove('hidden');
     this.place(r);

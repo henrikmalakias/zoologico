@@ -117,5 +117,5 @@ ok(gor.cores.prata === '#4f4b47', 'costas prateadas do gorila mais escuras (não
 const au = rd('../src/render/animUltra.js');
 ok(/eco \? 0 :/.test(au), 'Economia reduz a animação (orelhas, cauda e troca de peso parados)');
 ok(SCHEMA === 12, 'save continua no SCHEMA 12 (nada novo para salvar)');
-ok(CHANGELOG.some(c => c.versao === '1.8.4' && c.itens.length >= 5) && APP_VERSION.startsWith('1.8.4'), 'versão 1.8.4 com novidades (ou 1.8.4b)');
+ok(CHANGELOG.some(c => c.versao === '1.8.4' && c.itens.length >= 5) && APP_VERSION >= '1.8.4', 'versão 1.8.4 com novidades (ou mais nova)');
 console.log(fails ? `${fails} FALHAS em ${n}` : `TODOS OS TESTES DA 1.8.4 PASSARAM (${n})`); if (fails) process.exit(1);

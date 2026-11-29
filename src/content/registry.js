@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.4b';
+export const APP_VERSION = '1.8.5';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,15 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.5', data: '29/11/2026', titulo: 'Versão 1.8.5: fichas e painéis no estilo álbum de figurinhas', itens: [
+    'Fichas novas no estilo álbum de figurinhas: foto do animal tirada do próprio modelo 3D, nome numa placa de madeira, números em quadradinhos com ícone e botões redondos',
+    'Funcionários com avatar: rosto e uniforme da função, selo do nível (de Júnior a Especialista) e anel colorido com o humor',
+    'Equipe redesenhada: a cobertura de cada setor em quadradinhos (6h–18h, 18h–22h, 22h–6h) e cada funcionário como uma figurinha',
+    'Ficha do recinto, currículos, Gerência, Finanças, Zoopédia, Metas e Menu no visual novo, com "Saiba mais" nos textos longos',
+    'Ilustração na abertura e no relatório "Enquanto você esteve fora", e desenhos quando uma lista está vazia',
+    'Ícones desenhados no lugar dos emojis, estrelas desenhadas e avisos com frases mais leves',
+    'Leve no celular: cada foto é tirada uma vez e guardada no aparelho; na Economia e no perfil Leve os retratos ficam parados. Espécies de expansão ganham retrato automático',
+  ] },
   { versao: '1.8.4b', data: '27/11/2026', titulo: 'Versão 1.8.4b: gráfico único, realista com cara de animação', itens: [
     'Baixo, Alto e Ultra viraram um gráfico só, com 3 perfis de desempenho em Menu > Configurações: Leve (bateria fraca), Equilibrado e Máximo. Quem estava no Baixo fica no Leve, no Alto fica no Equilibrado e no Ultra fica no Máximo',
     'Estilo novo em todos os perfis, inspirado nos jogos de zoológico para a família: cabeça um pouco maior, olhos maiores com brilho, pernas um pouco mais fortes e cores mais vivas, sem deixar de parecer o animal de verdade',

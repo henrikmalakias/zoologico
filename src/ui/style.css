@@ -207,3 +207,159 @@ textarea{border:2px solid var(--line);border-radius:10px;background:#fff}
 /* 1.8.3: cartão da obra (faixa listrada amarela e preta) */
 .card.obra { border-left: 6px solid #f2c230; background-image: repeating-linear-gradient(135deg, rgba(242, 194, 48, .14) 0 10px, transparent 10px 20px); }
 .card.obra .meter i { background: #f2b51c; }
+
+/* ---------- 1.8.5: retratos, avatares e painéis redesenhados ---------- */
+.retrato{position:relative;flex:none;border-radius:50%;overflow:hidden;border:3px solid var(--ol);box-shadow:inset 0 -6px 0 rgba(0,0,0,.08),0 3px 0 var(--ol)}
+.retrato img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 90%;animation:respira 3.6s ease-in-out infinite}
+@keyframes respira{0%,100%{transform:scale(1) translateY(0)}50%{transform:scale(1.035) translateY(-1.5%)}}
+.retrato .ret-vazio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.8}
+.retrato.sm{border-width:2px;box-shadow:0 2px 0 var(--ol)}
+.retrato.sm img{animation:none}
+.eco .retrato img,.p-leve .retrato img{animation:none}
+@media (prefers-reduced-motion:reduce){.retrato img{animation:none}}
+.avatar{flex:none;position:relative}
+.avatar svg{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 0 var(--ol))}
+/* álbum: papel creme com pautas leves */
+.sheet,.modal{background-color:rgba(247,238,214,.985);background-image:repeating-linear-gradient(0deg,rgba(214,194,148,.16) 0 1px,transparent 1px 22px)}
+.sheet{max-height:58vh;padding:10px 12px 12px}
+.modal{padding:10px 12px 14px}
+.card{padding:10px 12px;margin:9px 0;border-radius:15px}
+.row{padding:8px 0}
+.rico svg,.row .ic,.tag .ic{display:inline-block;vertical-align:-3px;margin:0 2px 0 0}
+.tag{display:inline-flex;align-items:center;gap:3px}
+/* placa de título */
+.mtopo{display:flex;justify-content:center;padding:2px 40px 6px}
+.placa{display:inline-flex;align-items:center;gap:7px;max-width:100%;background:var(--pc,var(--wood));background-image:linear-gradient(180deg,rgba(255,255,255,.2),rgba(0,0,0,.08)),repeating-linear-gradient(90deg,transparent 0 23px,rgba(0,0,0,.06) 23px 25px);color:#fff8e6;border:2.5px solid var(--ol);border-radius:11px;padding:4px 14px 4px 9px;font:600 21px var(--fh);text-shadow:0 2px 0 rgba(0,0,0,.35);box-shadow:inset 0 2px 0 rgba(255,240,200,.35),0 3px 0 var(--ol)}
+.placa span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placa .ic{filter:drop-shadow(0 1.5px 0 rgba(0,0,0,.4))}
+.placa.nome{font-size:22px;padding:3px 14px}
+/* fita */
+.fita{display:inline-flex;align-items:center;gap:4px;color:#fff;font:600 12.5px var(--fh);padding:3px 14px 3px 7px;clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%);text-shadow:0 1px 0 rgba(0,0,0,.25);max-width:100%}
+.fita .ic{filter:drop-shadow(0 1px 0 rgba(0,0,0,.3))}
+/* topo das fichas: polaroid + placa + fita + humor */
+.ftopo{display:flex;gap:12px;align-items:center;padding:2px 40px 6px 2px}
+.ftopo .info{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.polaroid{flex:none;width:112px;background:#fff;border:3px solid var(--ol);border-radius:12px;padding:6px 6px 0;box-shadow:0 4px 0 var(--ol)}
+.polaroid > .retrato,.polaroid > .avatar,.polaroid > .pfoto{width:100%!important;height:92px!important;border-radius:8px;border-width:2px;box-shadow:none}
+.polaroid > .avatar{background:#fff8e6}
+.polaroid > span{display:block;text-align:center;font:600 11px var(--fh);color:var(--wood);padding:3px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfoto{display:flex;align-items:center;justify-content:center;border:2px solid var(--ol);border-radius:8px}
+.humor{display:flex;align-items:center;gap:6px;font:700 13.5px var(--fb);line-height:1.2}
+.humor .ic{flex:none}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 4px}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:11px;padding:2px 9px 2px 4px;font:600 12px var(--fh);background:var(--cream2);border:1.5px solid var(--line);color:var(--ink)}
+.pill.ruim{background:var(--red-l);border-color:#e3a291;color:var(--red-d)}.pill.bom{background:var(--leaf-l);border-color:#9cc47f;color:#2f5e1e}.pill.sol{background:var(--sun-l);border-color:#e8c46a}
+/* quadradinhos de número */
+.tiles{display:grid;gap:20px 7px;margin:18px 0 8px}
+.tile{background:#fff8e6;border:2px solid var(--ol);border-radius:14px;padding:4px 5px 7px;text-align:center;box-shadow:0 3px 0 var(--ol);min-width:0}
+.tile .tc{width:34px;height:34px;margin:-19px auto 1px;border-radius:50%;background:#fff;border:2px solid var(--ol);display:flex;align-items:center;justify-content:center}
+.tile b{display:block;font:600 18px var(--fh);line-height:1.1;white-space:nowrap}
+.tile small{display:block;font:700 11.5px var(--fb);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{height:8px;border-radius:5px;background:var(--cream2);overflow:hidden;margin-top:4px;border:1.5px solid rgba(59,36,20,.5)}
+.tm i{display:block;height:100%;border-radius:4px;box-shadow:inset 0 2px 0 rgba(255,255,255,.4);transition:width .4s ease-out}
+.eco .tm i{transition:none}
+.baric{display:grid;grid-template-columns:22px auto 1fr auto;align-items:center;gap:6px;font:700 13px var(--fb);padding:3px 0}
+.baric .tm{margin:0;height:11px}
+.baric b{font:600 13.5px var(--fh)}
+/* figurinhas e dicas */
+.fig{background:#fffdf6;border:2.5px solid var(--ol);border-radius:15px;padding:10px 11px;margin:10px 0;font-size:13px;box-shadow:0 3px 0 var(--ol);position:relative}
+.fig .top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.fig b,.dica b{font-family:var(--fh);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:5px}
+.dica{background:#fff8e6;border:2px dashed var(--line);border-radius:14px;padding:9px 11px;margin:10px 0;font-size:13px}
+.dica > b{margin-bottom:2px}
+.fig.aviso{border-color:#e08a1e;background:#fff4dc}.fig.perigo{border-color:var(--red);background:#fff0ea}.fig.obra{border-color:var(--ol)}
+.secao{display:flex;align-items:center;gap:6px;margin:12px 0 4px;font:600 16px var(--fh);color:var(--wood-d)}
+.secao > span:not(.muted){flex:1}
+/* botões redondos */
+.rbar{display:flex;justify-content:space-around;gap:4px;padding:10px 0 2px;flex-wrap:wrap}
+.rb{display:flex;flex-direction:column;align-items:center;gap:3px;font:600 11.5px var(--fh);color:var(--ink);min-width:58px}
+.rb i{width:46px;height:46px;border-radius:50%;background:var(--cream2);border:2.5px solid var(--ol);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 #fff,0 3px 0 var(--ol);transition:transform .07s,box-shadow .07s}
+.rb:active i{transform:translateY(3px);box-shadow:0 0 0 var(--ol)}
+.rb.verde i{background:var(--leaf-l)}.rb.red i{background:var(--red-l)}.rb.sol i{background:var(--sun-l)}
+.rb:disabled{opacity:.45}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.btn .ic{flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.25))}
+.btn.sec .ic{filter:none}
+.btn.sol{background:#f2a531}
+/* estrelas e cobertura */
+.estrelas{display:inline-flex;gap:0;vertical-align:-2px}
+.estrelas .ic{display:inline-block}
+.cobq{display:inline-flex;gap:3px;vertical-align:middle}.cobq i{width:13px;height:13px;border-radius:4px;border:1.5px solid var(--ol)}
+.cobq .ok{background:#5cb85c}.cobq .meio{background:var(--sun)}.cobq .zero{background:#e0533a}.cobq .na{background:transparent;border-style:dashed;opacity:.5}
+/* saiba mais */
+.saiba{font-size:12.5px;color:var(--ink2);line-height:1.35}
+.smb{display:inline;color:var(--sky);font:600 12.5px var(--fh);padding:0;white-space:nowrap}
+/* estados vazios */
+.vazio{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:10px 12px 12px;margin:8px 0;background:#fff8e6;border:2px dashed var(--line);border-radius:16px}
+.vazio b{font:600 15px var(--fh)}
+.vazio .btn{margin-top:6px}
+.ilu{display:block;width:100%;height:auto;border-radius:14px;border:2.5px solid var(--ol);box-shadow:0 3px 0 var(--ol);margin:2px 0 8px}
+/* abas como divisórias de pasta */
+.tabs{gap:3px;padding:0 2px;margin:2px 0 0;border-bottom:2.5px solid var(--ol);overflow-x:auto;overflow-y:hidden}
+.tabs button{flex:none;display:inline-flex;align-items:center;gap:4px;border:2px solid var(--ol);border-bottom:0;border-radius:12px 12px 0 0;background:var(--cream2);padding:5px 10px 4px;margin-bottom:0;font:600 13px var(--fh);color:var(--ink2)}
+.tabs button .ic{flex:none}
+.tabs button.on{background:var(--sun);color:var(--ink);box-shadow:none;text-shadow:none;border-color:var(--ol)}
+.tabs button:active{transform:none}
+.tabs + *{margin-top:10px}
+/* grade de figurinhas (Equipe, currículos) */
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.pfig{position:relative;background:#fff;border:2.5px solid var(--ol);border-radius:15px;padding:9px 7px 9px;text-align:center;box-shadow:0 3px 0 var(--ol);min-width:0;cursor:pointer}
+.pfig:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ol)}
+.pfig .avatar{margin:2px auto 0}
+.pfig > b{display:block;font:600 14.5px var(--fh);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfig .fun{display:inline-block;font:600 11px var(--fh);color:#fff;border-radius:8px;padding:1px 8px;margin:2px 0 4px}
+.pfig .sal{position:absolute;top:6px;right:6px;font:600 11px var(--fh);background:var(--leaf-l);border:1.5px solid var(--ol);border-radius:8px;padding:0 5px}
+.pfig .bal{position:absolute;top:4px;left:5px;animation:bump 1.6s var(--spring) infinite}
+.eco .pfig .bal{animation:none}
+.pfig .mini{display:grid;grid-template-columns:16px 1fr;gap:4px 4px;align-items:center;margin-top:2px}
+.pfig .mini .tm{margin:0;height:8px}
+.pfig .sit{font-size:11.5px;color:var(--ink2);margin-top:4px;line-height:1.2;min-height:2.4em}
+.pfig .pills{justify-content:center;margin:0 0 2px}
+.cvfig{text-align:left;cursor:default}
+.cvfig:active{transform:none;box-shadow:0 3px 0 var(--ol)}
+.cvfig .cvtopo{display:flex;gap:9px;align-items:center}
+.cvfig .attr{display:grid;grid-template-columns:auto 1fr;gap:1px 6px;align-items:center;font:700 12px var(--fb);margin:6px 0 2px}
+.cvfig .acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+/* setores */
+.setores{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}
+.setor{display:flex;align-items:center;gap:8px;background:#fffdf6;border:2px solid var(--ol);border-radius:14px;padding:6px 8px;box-shadow:0 3px 0 var(--ol);min-width:0}
+.setor b{display:block;font:600 14px var(--fh);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* linhas com retrato pequeno (listas) */
+.lrow{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:2px dashed var(--cream2);cursor:pointer}
+.lrow:last-child{border-bottom:0}
+.lrow .nm{flex:1;min-width:0;font:600 14px var(--fh);line-height:1.15}
+.lrow .nm small{display:block;font:700 11.5px var(--fb);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .tm{width:70px;flex:none;margin:0;height:10px}
+.lrow > b{font:600 13.5px var(--fh);min-width:40px;text-align:right}
+/* zoopédia: grade com retratos */
+.zp-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.zp-grid button{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:7px 4px;border:2px solid var(--ol);background:#fffdf6;box-shadow:0 3px 0 var(--ol)}
+.zp-grid button.on{background:var(--sun-l);border-color:var(--ol);box-shadow:0 3px 0 var(--ol)}
+.zp-grid small{text-align:center}
+/* configurações */
+.cfg{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-bottom:2px dashed var(--cream2)}
+.cfg > .ic{margin-top:2px}
+.cfg .txt{flex:1;min-width:0}
+.cfg .txt > b{font:600 14.5px var(--fh)}
+.cfg .btn{flex:none}
+.cfg:last-child{border-bottom:0}
+.estrela-grande{display:flex;justify-content:center;align-items:center;gap:8px;font:600 26px var(--fh);color:var(--wood-d);margin:4px 0 2px}
+.dinheiro{font:600 15px var(--fh)}
+.conf-ic{display:inline-flex;align-items:center;gap:5px}
+/* avisos com ícone desenhado no texto */
+.toast .rico svg{vertical-align:-4px}
+/* retratos pequenos nas listas e no catálogo de construção */
+.item .retrato{display:inline-block;vertical-align:middle;margin-right:4px}
+.item{display:inline-flex;align-items:center;gap:4px}
+.item > span{display:flex;flex-direction:column}
+.tabs-cat button .ic{margin-right:1px}
+.drawer .tabs{border-bottom-width:2px}
+
+.placa.longo{font-size:17px}
+.mtopo .placa.longo span{white-space:normal;text-align:center;line-height:1.15}
+.placa.nome.longo{font-size:17px}
+.cvfig .avatar{margin:0}
+.cvfig .sal{position:static;display:inline-block;margin-left:4px}
+.badge .ic{width:14px;height:14px}
+.badge{gap:1px}
+.pill{white-space:nowrap}
