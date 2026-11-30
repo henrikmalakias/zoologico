@@ -18,6 +18,9 @@ import { tocasDe, tocaById, ocupantes, modeloDoBioma } from '../sim/tocas.js';
 import * as V from '../sim/visita.js';
 import { ALERT_INFO, alertPos, alertTargetName, eligibleStaff, dispatch, taskName, orderTransfer, TRANSFER_ROLES, orderTask, ORDER_ROLES } from '../sim/staff.js';
 import { arrivalRate } from '../sim/visitors.js';
+import { mSocial, jornalPapel } from './social.js';
+import { novosPosts, jornalNovo, notaHoje, JEITOS } from '../sim/social.js';
+import { Emojis } from './emojis.js';
 import { TURNOS, NOITE_ROLES, salarioDia, situacao, trocarTurno, horarioTxt, pausasTxt, cobertura, turnoSugerido, emServico, ocupacaoCentro, CAP_CENTRO, turnoDe, EXTRA_MULT, VOLTA_EXTRA } from '../sim/turnos.js';
 import { vagasTotal } from '../sim/rua.js';
 import { planoRapido, construirRapido, lotacao, maisUm, custoMaisUm, planoAmpliar, ampliarRapido, blocosParaMais, especiesCompativeis, planoOutraEspecie, outraEspecie, necessidade, nomePlural, podeTerLago, planoLago, lagoNoRecinto } from '../sim/rapido.js';
@@ -91,10 +94,11 @@ export class UI {
     const btn = (ic, label, fn) => { const b = h('button', { onclick: fn }, icon(ic, 32), label); return b; };
     this.el.bBuild = btn('build', 'Construir', () => this.toggleBuild());
     this.el.bGer = btn('clip', 'Gerência', () => this.openModal('gerencia'));
+    this.el.bSocial = btn('celular', 'Social', () => this.openSocial()); // 1.8.6: rede social e jornal
     this.el.bEq = btn('team', 'Equipe', () => this.openModal('equipe'));
     this.el.bMetas = btn('target', 'Metas', () => this.openModal('metas'));
     this.el.bMenu = btn('gear', 'Menu', () => this.openModal('menu'));
-    this.el.bar = h('div', { class: 'bar' }, this.el.bBuild, this.el.bGer, this.el.bEq, this.el.bMetas, this.el.bMenu);
+    this.el.bar = h('div', { class: 'bar' }, this.el.bBuild, this.el.bGer, this.el.bSocial, this.el.bEq, this.el.bMetas, this.el.bMenu);
     this.el.drawer = h('div', { class: 'drawer hidden' });
     this.el.sheet = h('div', { class: 'sheet hidden' });
     this.el.confirm = h('div', { class: 'confirm hidden' });
@@ -179,6 +183,7 @@ export class UI {
     const nc = s.candidates.length, np = pedidos(s).length; this.badge(this.el.bEq, np ? 'p' + np : nc);
     this.badge(this.el.bMenu, this.g.updateInfo?.available ? '!' : 0);
     this.badge(this.el.bMetas, 0);
+    this.badge(this.el.bSocial, Math.min(99, novosPosts(s) + (jornalNovo(s) ? 1 : 0)));
     if (this.g.controls) this.el.needle.style.transform = `rotate(${this.g.controls.cam.yaw}rad)`;
     // botões da câmera logo abaixo dos botões de velocidade (que quebram em várias linhas no celular)
     const sb = this.el.live.parentElement.getBoundingClientRect().bottom, top = Math.round(sb + 8) + 'px';
@@ -606,7 +611,7 @@ export class UI {
       body = [h('div', { class: 'ftopo' }, polaroid(ret(s, a.sp, a.sex, 92), fi ? 'Clínica veterinária' : hb?.name || S.nome),
           h('div', { class: 'info' }, placa(a.name, null, 'animal', 'nome'), fita(COR.animal, icon(a.sex === 'M' ? 'macho' : 'femea', 16), `${S.nome} · ${a.sex === 'M' ? 'macho' : 'fêmea'} · ${Math.floor(a.age)} ${Math.floor(a.age) === 1 ? 'dia' : 'dias'}`),
             h('div', { class: 'humor' }, icon(H.ic, 24), h('span', {}, H.txt)))),
-        h('div', { class: 'pills' }, pill(fi ? 'clinica' : a.sedAte ? 'sono' : 'relogio', estado), fi ? pill('relogio', `alta em ${Math.floor(faltam / 1440) ? Math.floor(faltam / 1440) + ' d ' : ''}${Math.floor((faltam % 1440) / 60)} h`) : null,
+        h('div', { class: 'pills' }, pill(fi ? 'clinica' : a.sedAte ? 'sono' : 'relogio', estado), JEITOS[a.jeito] ? pill(JEITOS[a.jeito].ic, JEITOS[a.jeito].nome, 'sol') : null, fi ? pill('relogio', `alta em ${Math.floor(faltam / 1440) ? Math.floor(faltam / 1440) + ' d ' : ''}${Math.floor((faltam % 1440) / 60)} h`) : null,
           a.sick ? pill('saude', a.health < 0.4 ? 'Doente (grave)' : 'Doente', 'ruim') : null, a.escaped ? pill('warn', 'Fugiu!', 'ruim') : null, a.age < S.vida.adulto ? pill('brilho', 'Filhote', 'bom') : null),
         tiles([['bemestar', 'Bem-estar', a.welfare], ['saude', 'Saúde', a.health], ['energia', 'Energia', a.energy], ['comida', 'Fome', a.hunger, 1], ['agua', 'Sede', a.thirst, 1], ['estresse', 'Estresse', a.stress, 1]].map(([ic, n, v, inv]) => tile(ic, pct(v), n, v, corBarra(v, inv)))),
         prob ? dica(prob[0], prob[1], h('div', { class: 'muted' }, prob[2]))
@@ -805,13 +810,15 @@ export class UI {
   renderModal() {
     if (!this.modal) return;
     const ae = document.activeElement; if (this.modal.contains(ae) && ae.tagName === 'INPUT') return;
-    const box = h('div', { class: 'modal' }, h('button', { class: 'close', onclick: () => this.closeModal() }, icon('x', 16)), this.modalFn());
-    const old = this.modal.firstChild, sc = old ? old.scrollTop : 0; this.modal.replaceChildren(box); box.scrollTop = sc;
+    const body = this.modalFn(), mc = body?.dataset?.mcls; // 1.8.6: o conteúdo escolhe a moldura (celular, jornal)
+    const box = h('div', { class: 'modal' + (mc ? ' ' + mc : '') }, h('button', { class: 'close', onclick: () => this.closeModal() }, icon('x', 16)), body);
+    const old = this.modal.firstChild, sc = old ? old.scrollTop : 0, ks = old?.querySelector?.('.keep-scroll'), ksc = ks ? ks.scrollTop : 0, kk = old?.className;
+    this.modal.replaceChildren(box); box.scrollTop = sc; if (ks && kk === box.className) { const n = box.querySelector('.keep-scroll'); if (n) n.scrollTop = ksc; } // lista do celular não volta ao topo a cada segundo
   }
   closeModal() { this.modal?.remove(); this.modal = null; this.modalFn = null; this.modalName = null; if (this._demPrev) { this._demPrev = false; this.g.world.hidePreview(); } }
   openModal(name, tab) {
     this.tabs = this.tabs || {}; if (tab) this.tabs[name] = tab;
-    const fn = { gerencia: () => this.mGerencia(), equipe: () => this.mEquipe(), metas: () => this.mMetas(), menu: () => this.mMenu() }[name];
+    const fn = { gerencia: () => this.mGerencia(), equipe: () => this.mEquipe(), metas: () => this.mMetas(), menu: () => this.mMenu(), social: () => mSocial(this) }[name];
     this.showModal(fn); this.modalName = name;
   }
   tabBar(name, list) {
@@ -820,7 +827,7 @@ export class UI {
   }
   mGerencia() {
     const s = this.s, C = content(s), r = s.stats.rep;
-    const [tab, bar] = this.tabBar('gerencia', [['geral', 'Visão geral', 'grafico'], ['fin', 'Finanças', 'coin'], ['ani', 'Animais', 'pata'], ['hab', 'Habitats', 'cercaC'], ['zoo', 'Zoopédia', 'livro'], ['area', 'Áreas', 'mapaA']]);
+    const [tab, bar] = this.tabBar('gerencia', [['geral', 'Visão geral', 'grafico'], ['fin', 'Finanças', 'coin'], ['ani', 'Animais', 'pata'], ['hab', 'Habitats', 'cercaC'], ['zoo', 'Zoopédia', 'livro'], ['jornal', 'Jornal', 'jornal'], ['area', 'Áreas', 'mapaA']]);
     let body = [];
     const LOG_IC = { bom: 'ok', ruim: 'warn', perigo: 'siren', info: 'info' };
     const logRow = l => h('div', { class: 'row' }, h('span', { style: 'display:flex;gap:6px;align-items:flex-start;min-width:0' }, /^\p{Extended_Pictographic}/u.test(l.msg) ? null : icon(LOG_IC[l.kind] || 'info', 18), rico(l.msg, 18)), h('span', { class: 'muted', style: 'white-space:nowrap' }, fmtClock(l.t).replace('Dia ', 'D')));
@@ -831,7 +838,7 @@ export class UI {
         h('div', { class: 'muted', style: 'text-align:center' }, 'Reputação do zoológico'),
         tiles(REP.map(([ic, n, v]) => tile(ic, pct(v), n, v, corBarra(v))), 2),
         dica('lampada', 'Dica', h('div', { class: 'muted' }, `Melhore primeiro o mais baixo: ${pior[1].toLowerCase()}.`), saibaMais(this, 'rep', '', 'Placas educativas perto dos habitats aumentam a educação; lanchonete, banheiro, bancos e lixeiras deixam a visita mais gostosa.')),
-        tiles([tile('people', String(s.stats.visitantesHoje), 'visitantes hoje'), tile('bemestar', pct(s.stats.sat), 'satisfação', s.stats.sat, corBarra(s.stats.sat)), tile('pata', String(s.animals.length), 'animais'), tile('team', String(s.staff.length), 'funcionários'), tile('escudo', String(s.managers.length), 'subgerentes'), tile('cercaC', String(s.habitats.length), 'recintos')]),
+        tiles([tile('people', String(s.stats.visitantesHoje), 'visitantes hoje'), tile('bemestar', pct(s.stats.sat), 'satisfação', s.stats.sat, corBarra(s.stats.sat)), tile('celular', String(notaHoje(s)).replace('.', ','), 'nota online', notaHoje(s) / 5, corBarra(notaHoje(s) / 5)), tile('pata', String(s.animals.length), 'animais'), tile('team', String(s.staff.length), 'funcionários'), tile('escudo', String(s.managers.length), 'subgerentes'), tile('cercaC', String(s.habitats.length), 'recintos')]),
         secao('jornal', 'Acontecimentos recentes'), ...(s.log.length ? s.log.slice(-14).reverse().map(logRow) : [vazio('caderno', 'Nada por aqui ainda', 'Os acontecimentos do parque aparecem nesta lista.')])];
     } else if (tab === 'fin') {
       const t = s.stats.today, L = { ingressos: ['ingresso', 'Ingressos'], lanches: ['lanche', 'Lanchonetes'], loja: ['loja', 'Loja'], estacionamento: ['carro', 'Estacionamento'], metas: ['trophy', 'Metas e vendas'], salarios: ['pessoa', 'Salários'], comida: ['comida', 'Comida e remédios'], manutencao: ['chave', 'Manutenção'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], treinamento: ['capelo', 'Cursos e entrevistas'] };
@@ -860,6 +867,7 @@ export class UI {
           sps[0] ? mini(s, sps[0], 38) : icon('cercaC', 38), h('div', { class: 'nm' }, hb.name, h('small', {}, `${C.biomes[hb.biome].nome} · ${an.length} ${an.length === 1 ? 'animal' : 'animais'}`)), sps.length ? h('div', { class: 'tm' }, h('i', { style: `width:${su * 100}%;background:${corBarra(su)}` })) : null, h('b', {}, sps.length ? pct(su) : '—')); })
         : [vazio('recintos', 'Nenhum recinto ainda', 'Toque em Construir e escolha um animal: o jogo monta o recinto para você.')];
     } else if (tab === 'zoo') { body = this.zoopedia();
+    } else if (tab === 'jornal') { if (this.s.social.jornal[0]) this.s.social.jornalVisto = Math.max(this.s.social.jornalVisto || 0, this.s.social.jornal[0].dia); body = [jornalPapel(this, false)];
     } else if (tab === 'area') {
       const nx = AREAS[s.areaLevel + 1];
       body = [tiles([tile('mapaA', `${s.areaLevel + 1} de ${AREAS.length}`, 'tamanho do parque', (s.areaLevel + 1) / AREAS.length, '#5c9a3f'), tile('escudo', String(VAGAS[s.areaLevel]), 'vagas de subgerente')], 2),
@@ -869,6 +877,9 @@ export class UI {
     }
     return h('div', {}, topoModal('Gerência', 'clip', 'gerencia'), bar, ...body);
   }
+  // 1.8.6: rede social (celular) — guarda o que ainda era novo para destacar e zera o contador
+  openSocial(tab) { const S = this.s.social; this._vistosAntes = S.vistos || 0; this._edicao = 0; this.tabs = this.tabs || {}; this.tabs.social = tab || (S.posts.some(p => p.id > (S.vistos || 0)) || !jornalNovo(this.s) ? 'posts' : 'jornal'); this.openModal('social'); this.marcarSocial(); }
+  marcarSocial() { const S = this.s.social, t = this.tabs?.social || 'posts'; if (t === 'posts' && S.posts[0]) S.vistos = Math.max(S.vistos || 0, S.posts[0].id); if (t === 'jornal' && S.jornal[0]) { S.jornalVisto = Math.max(S.jornalVisto || 0, S.jornal[0].dia); this._edicao ??= 0; } }
   openZoopedia(sp) { this.zpSel = sp; this.openModal('gerencia', 'zoo'); }
   zoopedia() {
     const s = this.s, C = content(s), ids = Object.keys(C.species); const sel = this.zpSel && C.species[this.zpSel] ? this.zpSel : ids[0];
@@ -962,6 +973,7 @@ export class UI {
       tg('pausaAlerta', 'pause', 'Pausar quando surgir alerta', 'Pausa para você ler e decidir.', 'Vale para doença, fome, cerca, portão e fuga. Não pausa no modo AO VIVO.'),
       tg('economia', 'folha', 'Economia de calor e bateria', 'O celular esquenta menos.', 'Limita o jogo a 30 quadros por segundo, usa uma resolução um pouco menor e diminui animações e efeitos (gotas, pelo de longe, retratos parados). Desligue para 60 FPS.', () => g.applyEco()),
       tg('telaLigada', 'sun', 'Manter a tela ligada', 'A tela não apaga sozinha.', 'Gasta um pouco mais de bateria.', () => g.wakeSync()),
+      tg('emojis', 'feliz', 'Emojis dos personagens', 'Carinhas acima de visitantes e funcionários, de perto e no AO VIVO.', 'Mostram fome, banheiro, cansaço, alegria, bronca, susto e as cenas dos animais. Aparecem só com a câmera perto (e sempre no AO VIVO) e somem ao afastar. Na Economia de calor e bateria aparecem sem animação; no perfil Leve aparecem menos ao mesmo tempo.'),
       tg('mostrarFps', 'grafico', 'Mostrar FPS', 'Quadros por segundo no canto.', 'Mostra quantos quadros por segundo o aparelho está desenhando.'),
       linha('tranq', 'folha', 'Modo Tranquilo', 'Sem fugas e sem mortes por falta de cuidados.', 'Bom para construir com calma.', h('button', { class: 'btn sm ' + (s.settings.tranquilo ? '' : 'sec'), onclick: () => { s.settings.tranquilo = !s.settings.tranquilo; this.renderModal(); } }, s.settings.tranquilo ? 'Ligado' : 'Desligado')),
       linha('fugas', 'warn', 'Fuga de animais', s.settings.tranquilo ? 'Desligada pelo Modo Tranquilo.' : 'Desligue para não ter fugas.', '', h('button', { class: 'btn sm ' + (s.settings.fugas && !s.settings.tranquilo ? '' : 'sec'), disabled: s.settings.tranquilo, onclick: () => { s.settings.fugas = !s.settings.fugas; this.renderModal(); } }, s.settings.fugas && !s.settings.tranquilo ? 'Ativa' : 'Desligada')),
@@ -1064,6 +1076,7 @@ export class UI {
   tick(dt = 0.016) {
     this.updateNextAlert(); this.updateVisita(dt);
     this.updateHud(); this.updateAlerts(); this.updateWorkBars(); this.tut.tick();
+    (this.emo ||= new Emojis(this)).update(dt); // 1.8.6: emojis acima de visitantes e funcionários
     // sons ligados aos acontecimentos
     const L = this.s.log; if (this.logSeen > L.length) this.logSeen = L.length;
     for (const e of L.slice(this.logSeen)) { if (e.kind === 'perigo') sound.alarm(); else if (/^Meta conclu|^Nasceu/.test(e.msg)) sound.good(); }

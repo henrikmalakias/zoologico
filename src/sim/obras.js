@@ -7,6 +7,7 @@
 // Save (SCHEMA 12): s.obras = [{ id, tipo, ini, dur, custo, nome, hab?, fac?, toca?, cells?, rect }],
 //                   s.aCaminho = [{ id, sp, sex, hab, espera: [ids de obra], custo, pack }], s.obraGratis.
 // Prédio de DLC: duração automática pelo custo (campo opcional obraMin, em minutos; 0 = instantâneo). Nada obrigatório.
+import { noticia } from './social.js';
 import { content } from '../content/registry.js';
 import { uid, log, clamp } from './util.js';
 import { MAP, idx, inMap, rebuildOcc, tileToWorld, orientFacility } from './grid.js';
@@ -122,6 +123,7 @@ function concluir(s, o, now) {
   if (o.tipo === 'hab') {
     const h = habById(s, o.hab); if (h) { delete h.obra; touch(h); }
     const n = aCaminhoDe(s, o.hab).filter(e => e.espera.every(id => id === o.id || !obraById(s, id))).length;
+    noticia(s, 'obra', { recinto: h?.name || o.nome, hab: o.hab });
     log(s, `🏗 Obra pronta: ${h?.name || o.nome}!${n ? ` ${n} ${n === 1 ? 'animal chega' : 'animais chegam'} de caminhão.` : ''}`, 'bom');
   } else if (o.tipo === 'fac') {
     const D = C.facilities[o.fac.type];
@@ -131,6 +133,7 @@ function concluir(s, o, now) {
       f.dir = D.zona === 'lote' ? 2 : orientFacility(s, f, D);
       if (o.fac.type === 'lanchonete' || o.fac.type === 'mesas') addFurnNear(s, 'lixeira', f, D);
     }
+    noticia(s, 'obra', { recinto: D?.nome || o.nome });
     log(s, `🏗 Obra pronta: ${D?.nome || o.nome}!`, 'bom');
   } else if (o.tipo === 'toca') {
     const h = habById(s, o.hab);
@@ -179,6 +182,7 @@ function entregar(s, now) {
     (s._entregas ||= []).push({ hab: hid, t: now, n: lista.length });
     const C = content(s), sp = lista[0].sp, S = C.species[sp];
     // 'info': vai para o histórico e o relatório; o aviso na tela já veio com o fim da obra
+    noticia(s, 'chegou', { nome: lista[0].name, sp, recinto: h.name });
     log(s, lista.length === 1 ? `🚚 ${lista[0].name} (${S?.nome || sp}) chegou de caminhão ao ${h.name}.` : `🚚 ${lista.length} animais chegaram de caminhão ao ${h.name}.`, 'info');
   }
 }

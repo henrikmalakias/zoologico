@@ -16,10 +16,10 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const ui = rd('../src/ui/ui.js'), pn = rd('../src/ui/painel.js'), ret = rd('../src/ui/retratos.js'), css = rd('../src/ui/style.css'), tut = rd('../src/ui/tutorial.js'), html = rd('../index.html');
 
 // 1) só visual: save igual
-ok(SCHEMA === 12, 'save continua no SCHEMA 12');
+ok(SCHEMA >= 12, 'save no SCHEMA 12 ou mais novo (1.8.6: 13)');
 { const s = newGame(1e12 + Math.floor(rnd() * 1e6)), j = JSON.stringify(serialize(s)), s2 = deserialize(JSON.parse(j));
   ok(!/retrato|avatar|_sm|saiba/i.test(j), 'nada de retrato, avatar ou "saiba mais" vai para o save');
-  const k1 = Object.keys(JSON.parse(j)).sort().join(), k2 = Object.keys(serialize(s2)).sort().join(); ok(k1 === k2 && s2.schemaVersion === 12, 'save vai e volta com os mesmos campos'); }
+  const k1 = Object.keys(JSON.parse(j)).sort().join(), k2 = Object.keys(serialize(s2)).sort().join(); ok(k1 === k2 && s2.schemaVersion === SCHEMA, 'save vai e volta com os mesmos campos'); }
 ok(!/s\.(retratos|avatares)\b/.test(ui) && !/state\.retr/.test(ret), 'retratos ficam fora do estado do jogo (só cache do aparelho)');
 
 // 2) ícones: todos os nomes usados nos painéis existem
@@ -85,6 +85,6 @@ const vnum = v => String(v).split('.').map(p => { const m = /^(\d+)([a-z]?)$/.ex
 const cmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 ok(cmp('1.8.5', '1.8.4b') > 0 && cmp('1.8.5', '1.8.6') < 0, 'versão: 1.8.4b < 1.8.5 < 1.8.6');
 const v = JSON.parse(rd('../public/version.json')), sw = rd('../public/sw.js'), pk = JSON.parse(rd('../package.json'));
-ok(APP_VERSION === '1.8.5' && CHANGELOG[0].versao === '1.8.5' && CHANGELOG[0].itens.length >= 6, 'versão 1.8.5 com novidades');
+ok(cmp(APP_VERSION, '1.8.5') >= 0 && CHANGELOG.some(c => c.versao === '1.8.5' && c.itens.length >= 6), 'versão 1.8.5 com novidades');
 ok(v.versao === APP_VERSION && sw.includes(`zoo-${APP_VERSION}`) && pk.version === APP_VERSION && pk.scripts.test.includes('v185.test.js'), 'version.json, cache, package.json e npm test na 1.8.5');
 console.log(`\n${n - fails}/${n} verificações`); if (fails) { console.log(`${fails} FALHARAM`); process.exit(1); }

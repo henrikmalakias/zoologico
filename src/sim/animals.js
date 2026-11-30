@@ -1,3 +1,4 @@
+import { noticia, jeitoPorId } from './social.js';
 import { content } from '../content/registry.js';
 import { clamp, rnd, pick, uid, log, hourOf } from './util.js';
 import { TILE, HALF, MAP, tileToWorld, worldToTile, waterDepth, idx, inMap, depthAt } from './grid.js';
@@ -167,10 +168,11 @@ export function suitability(s, h, sp) {
 export function newAnimal(s, sp, h, adult = true) {
   const S = content(s).species[sp];
   const p = randomInside(s, h, 0.6, sp);
-  return { id: uid(s), pack: S.pack, sp, name: pick(s, NOMES_ANIMAIS), sex: rnd(s) < 0.5 ? 'M' : 'F',
+  const id = uid(s);
+  return { id, pack: S.pack, sp, name: pick(s, NOMES_ANIMAIS), sex: rnd(s) < 0.5 ? 'M' : 'F',
     age: adult ? S.vida.adulto + rnd(s) * 10 : 0, hab: h.id, x: p.x, z: p.z, rot: rnd(s) * 6.28,
     hunger: 0.2, thirst: 0.2, energy: 0.8, stress: 0.3, health: 1, sick: false, escaped: false, welfare: 0.6,
-    st: 'idle', stT: 1, tgt: null, asleep: false };
+    st: 'idle', stT: 1, tgt: null, asleep: false, jeito: jeitoPorId(id) };
 }
 // ponto livre dentro do habitat: fora dos troncos e sem água mais funda que a espécie aceita
 export function randomInside(s, h, margin = 0.6, sp, a) {
@@ -230,6 +232,7 @@ export function updateAnimals(s, gameMin, ctx) {
     a.age += gameMin / 1440;
     if (a.health <= 0 || a.age > S.vida.max) {
       log(s, `${a.name} (${S.nome}) morreu${a.health <= 0 ? ' por falta de cuidados' : ' de velhice'}.`, 'ruim');
+      noticia(s, 'morte', { animal: a.name, sp: a.sp, causa: a.health <= 0 ? 'cuidados' : 'velhice' });
       s.stats.mortes = (s.stats.mortes || 0) + 1;
       s.animals.splice(i, 1); continue;
     }
@@ -341,7 +344,7 @@ function behave(s, a, h, S, ctx) {
   if (a.st === 'sleep') { a.asleep = true; if (!dorme(s, S) && a.energy > 0.6) { a.asleep = false; a.st = 'idle'; a.stT = 1; } return; }
   a.asleep = false;
   if (a.tgt) {
-    if (moveTo(a, dt, a.st === 'eat_go' || a.st === 'drink_go' ? sp : sp * 0.7)) {
+    if (moveTo(a, dt, a.st === 'eat_go' || a.st === 'drink_go' ? sp : sp * (a._brinca ? 1.05 : a.jeito === 'preguicoso' ? 0.55 : 0.7))) { // 1.8.6: brincalhão corre, preguiçoso vai devagar
       if (a.wp?.length) { a.tgt = a.wp.shift(); return; }
       a.tgt = null; a.wp = null;
       if (a.st === 'eat_go') { a.st = 'eat'; a.stT = 5; }
@@ -350,7 +353,7 @@ function behave(s, a, h, S, ctx) {
       else if (a.st === 'filtrar_go') { a.st = 'filtrar'; a.stT = 10 + rnd(s) * 10; }
       else if (a.st === 'pastar_go') { a.st = 'pastar'; a.stT = 8 + rnd(s) * 8; }
       else if (a.st === 'sono_go') { a.st = 'sleep'; a.asleep = true; }
-      else { a.st = 'idle'; a.stT = 2 + rnd(s) * 4; }
+      else { a.st = 'idle'; a.stT = (a._curioso ? 7 : 2) + rnd(s) * 4; }
     }
     return;
   }
@@ -367,6 +370,9 @@ function behave(s, a, h, S, ctx) {
   const hr = hourOf(s.clock.min), ro = S.rotina || {}, RT = rotinaAgora(S, hr), sono = dormeAgora(S, hr);
   const tl = ro.dormeEm === 'toca' ? tocaLivre(s, a, h) : null;
   const medroso = !!ctx.equipe?.get(h.id)?.length && (s.settings.selvagem === false || perigoDe(s, a) < PERIGOSO); // espera a equipe sair de perto do comedouro
+  // 1.8.6: jeito do animal (brincalhão, curioso, tímido, preguiçoso, comilão) puxa a escolha para um lado
+  const J = a.jeito, gente = day && s.visitors?.length ? s.visitors : null;
+  a._brinca = false; if (a._curioso && s.clock.min > a._curioso) a._curioso = 0;
   const opts = [
     ['sleep', sono ? 2 : a.energy < 0.25 ? 1.5 : 0],
     ['pastar', RT === 'pastar' ? 0.7 + r() * 0.4 : 0],
@@ -380,7 +386,18 @@ function behave(s, a, h, S, ctx) {
     ['social', 0.25 + r() * 0.3 + (RT === 'social' ? 0.45 : 0)],
     ['bath', wet && day ? (W.modo === 'anfibio' ? 0.6 + r() * 0.4 : S.filtrador || a.sp === 'flamingo' ? 0.35 + r() * 0.3 : 0.3 + r() * 0.35 + a.thirst * 0.3) + (RT === 'banho' || RT === 'filtrar' ? 0.5 : 0) : 0],
     ['climb', trees.length && day ? 0.45 + r() * 0.45 : 0],
+    ['curioso', J === 'curioso' && gente && !a._curioso ? 0.55 + r() * 0.35 : 0],
   ];
+  if (J) for (const o of opts) {
+    if (J === 'brincalhao' && (o[0] === 'social' || o[0] === 'wander')) o[1] += 0.3;
+    else if (J === 'brincalhao' && (o[0] === 'bath' || o[0] === 'poeira') && o[1] > 0) o[1] += 0.2;
+    else if (J === 'timido' && o[0] === 'toca' && tl && day) o[1] += 0.55;
+    else if (J === 'timido' && o[0] === 'wander') o[1] -= 0.15;
+    else if (J === 'preguicoso' && o[0] === 'sleep' && a.energy < 0.45) o[1] = Math.max(o[1], 1.2);
+    else if (J === 'preguicoso' && (o[0] === 'idle' || o[0] === 'descanso')) o[1] += 0.28;
+    else if (J === 'preguicoso' && o[0] === 'wander') o[1] -= 0.1;
+    else if (J === 'comilao' && o[0] === 'eat' && a.hunger > 0.25 && h.food > 0.02 && !(medroso && equipePerto(ctx, h, h.feed, 5))) o[1] = Math.max(o[1], 0.45 + a.hunger * 1.6);
+  }
   opts.sort((x, y) => y[1] - x[1]);
   const c = opts[0][0];
   if (c === 'sleep' && trees.length) { goTree(s, a, h, trees, 'sleep'); if (!a.tgt) { a.st = 'sleep'; a.asleep = true; } }
@@ -396,13 +413,18 @@ function behave(s, a, h, S, ctx) {
   else if (c === 'climb') { goTree(s, a, h, trees, 'rest'); if (!a.tgt) { a.st = 'idle'; a.stT = 2; } }
   else if (c === 'eat') { a.st = 'eat_go'; go(s, h, a, ringPoint(s, a, h, habObstacles(s, h).find(o => o.feed)), true); }
   else if (c === 'drink') { a.st = 'drink_go'; go(s, h, a, ringPoint(s, a, h, habObstacles(s, h).find(o => o.water)), true); }
-  else if (c === 'wander') { a.st = 'walk'; const anf = W.modo === 'anfibio' && day && r() < 0.7; go(s, h, a, (anf && waterSpot(s, h, 0.3, 99)) || randomInside(s, h, 0.6, a.sp, a)); }
+  else if (c === 'wander') { a.st = 'walk'; if (J === 'brincalhao') a._brinca = true; const anf = W.modo === 'anfibio' && day && r() < 0.7; go(s, h, a, (anf && waterSpot(s, h, 0.3, 99)) || randomInside(s, h, 0.6, a.sp, a)); }
   else if (c === 'bath') {
     const mx = maxDepth(s, a), fl = !!S.filtrador || a.sp === 'flamingo';
     a.st = fl ? 'filtrar_go' : 'bath_go'; go(s, h, a, waterSpot(s, h, fl ? 0.08 : S.banhoMin ?? BATH_MIN[a.sp] ?? 0.05, Math.min(mx, fl ? 0.5 : 99)));
     if (!a.tgt) { a.st = 'idle'; a.stT = 2; }
   }
-  else if (c === 'social') {
+  else if (c === 'curioso') { // vai até a beira do recinto mais perto de quem está olhando e fica ali um pouco
+    let v = null, dm = 1e9; for (const p of gente) { const d = Math.hypot(p.x - a.x, p.z - a.z); if (d < dm && d < 30) { dm = d; v = p; } }
+    if (v) { a.st = 'walk'; go(s, h, a, clampInside(h, { x: v.x, z: v.z }, 0.9)); a._curioso = s.clock.min + 25; if (!a.tgt) { a.st = 'idle'; a.stT = 6 + r() * 4; } }
+    else { a.st = 'idle'; a.stT = 3; }
+  }
+  else if (c === 'social') { if (J === 'brincalhao') a._brinca = true;
     const mates = s.animals.filter(b => b !== a && b.hab === a.hab && !b.escaped && !aloft(b) && !dentro(b));
     if (mates.length) { const m = pick(s, mates); a.st = 'walk'; go(s, h, a, clampInside(h, { x: m.x + (r() - 0.5) * 3, z: m.z + (r() - 0.5) * 3 }, 0.6)); }
     else { a.st = 'idle'; a.stT = 3; }
@@ -698,6 +720,7 @@ export function startEscape(s, a, h, S, F) {
   a.tree = null; a.hop = null; a.toca = null; a.preso = false; a.guard = false;
   const verbo = { portao: 'saiu pelo portão aberto', brecha: 'saiu pela brecha na cerca', nadar: 'atravessou o fosso a nado', derrubar: 'derrubou um trecho da cerca', pular: tr.escala ? 'escalou a cerca' : 'pulou a cerca', galho: 'pulou de um galho por cima da cerca' }[mode];
   log(s, `Fuga! ${a.name} (${S.nome}) ${verbo} do ${h.name}.`, 'perigo');
+  noticia(s, 'fuga', { nome: a.name, sp: a.sp, recinto: h.name });
   if (s._ctx?.abstract) finishEscapeNow(s, a, h);
 }
 export function breachPoint(h, br) {
@@ -759,6 +782,7 @@ export function dailyAnimals(s) {
       if (ok && w > 0.7 && I.count[sp] < S.social.max && rnd(s) < 0.04) {
         const b = newAnimal(s, sp, h, false); s.animals.push(b);
         log(s, `Nasceu um filhote de ${S.nome.toLowerCase()} no ${h.name}!`, 'bom');
+        noticia(s, 'filhote', { sp, recinto: h.name });
       }
     }
   }

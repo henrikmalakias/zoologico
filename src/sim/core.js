@@ -9,9 +9,10 @@ import { updateVisitors, arrivalRate, arrive, isOpen, litterCount, seedCrowd } f
 import { TURNOS, NOITE_ROLES, salarioDia, turnoSugerido } from './turnos.js';
 import { updateRua } from './rua.js';
 import { obraTick } from './obras.js';
+import { prepSocial, novoSocial, socialTick, socialDia, noticia } from './social.js';
 import { prepara, carreiraHora, carreiraDia, querSair, magoa, EXP_DIAS, DIA } from './carreira.js';
 
-export const SCHEMA = 12;
+export const SCHEMA = 13;
 export const SPEEDS = [0, 1, 2, 3]; // multiplicador da velocidade normal
 export const MES = 30;
 // segundos de jogo por segundo real na velocidade normal (depende da hora: dia devagar, noite rápida)
@@ -19,7 +20,7 @@ export function timeFactor(s) { const T = content(s).tempo, h = hourOf(s.clock.m
 export const H2 = 2 * 3600e3, H72 = 72 * 3600e3;
 export const VAGAS = [1, 1, 2, 3];
 
-export const DEFAULT_SETTINGS = () => ({ quality: 'baixo', fugas: true, tranquilo: false, autoQualidade: true, mostrarFps: false, telaLigada: true, economia: true, subSoFechado: true, pausaAlerta: true, selvagem: true, som: true, volume: 0.7, ambiente: true, tutorial: { passo: 0, feito: false } });
+export const DEFAULT_SETTINGS = () => ({ quality: 'baixo', fugas: true, tranquilo: false, autoQualidade: true, mostrarFps: false, telaLigada: true, economia: true, emojis: true, subSoFechado: true, pausaAlerta: true, selvagem: true, som: true, volume: 0.7, ambiente: true, tutorial: { passo: 0, feito: false } });
 export function newGame(now = Date.now(), opts = {}) {
   const s = {
     schemaVersion: SCHEMA, gameVersion: APP_VERSION, packs: { base: '1.0.0' }, rng: (now % 2147483647) | 0, nextId: 1,
@@ -31,7 +32,7 @@ export function newGame(now = Date.now(), opts = {}) {
     candidates: [], hiring: { nextAt: now + H2 },
     alerts: [], metas: {}, settings: { ...DEFAULT_SETTINGS(), tranquilo: !!opts.tranquilo, fugas: !opts.tranquilo },
     stats: { today: blankDay(), history: [], rep: { animais: 0.3, sustent: 0.6, educacao: 0, experiencia: 0.5, total: 0.35 }, sat: 0.6, visitantesHoje: 0, visitorsIn: 0, mortes: 0, feridos: 0 },
-    rua: { proxOnibus: 0 }, log: [], acc: { hour: 0, q: 0, arr: 0 }, fin: { pendente: { salarios: 0, manutencao: 0 }, meses: [], novo: null },
+    rua: { proxOnibus: 0 }, social: novoSocial((now % 2147483647) ^ 0x2545f491), log: [], acc: { hour: 0, q: 0, arr: 0 }, fin: { pendente: { salarios: 0, manutencao: 0 }, meses: [], novo: null },
   };
   // layout inicial: entrada ao sul e caminhos principais
   s.facilities.push({ id: uid(s), type: 'entrada', tx: 35, ty: 51, pack: 'base' });
@@ -62,7 +63,7 @@ export function step(s, gameMin, ctx) {
   if (isOpen(s)) { s.acc.arr += (arrivalRate(s) * gameMin) / 60; while (s.acc.arr >= 1) { s.acc.arr--; arrive(s, ctx); } }
   updateVisitors(s, gameMin, ctx);
   updateRua(s, gameMin, ctx);
-  if (s.acc.q >= 15) { const q = s.acc.q; s.acc.q = 0; s._qt = (s._qt || 0) + 1; refreshAlerts(s); if ((ctx.abstract && !ctx.noManager) || !s.settings.subSoFechado) managerTick(s, q); }
+  if (s.acc.q >= 15) { const q = s.acc.q; s.acc.q = 0; s._qt = (s._qt || 0) + 1; refreshAlerts(s); if ((ctx.abstract && !ctx.noManager) || !s.settings.subSoFechado) managerTick(s, q); socialTick(s, q); }
   while (s.acc.hour >= 60) { s.acc.hour -= 60; hourTick(s); }
   const d = Math.floor(s.clock.min / 1440);
   if (d !== s.clock.day) { s.clock.day = d; dayTick(s); }
@@ -102,7 +103,7 @@ export function updateRep(s) {
   r.educacao = habs.length ? withSign / habs.length : 0;
   r.experiencia = s.stats.sat;
   const fug = s.animals.some(a => a.escaped) ? 0.15 : 0;
-  const target = clamp((r.animais + r.sustent + r.educacao + r.experiencia) / 4 - fug);
+  const target = clamp((r.animais + r.sustent + r.educacao + r.experiencia) / 4 - fug + (s.social?.efeito?.rep || 0)); // 1.8.6: nota online de ontem
   r.total = clamp(r.total + (target - r.total) * 0.2);
 }
 export function fixedDaily(s) { const C = content(s); return [...s.staff, ...s.managers].reduce((t, p) => t + salarioDia(p), 0) + s.facilities.reduce((t, f) => t + (C.facilities[f.type]?.manut || 0), 0); }
@@ -131,13 +132,14 @@ function dayTick(s) {
   for (const st of [...s.staff, ...s.managers]) s.fin.pendente.salarios += salarioDia(st);
   for (const f of s.facilities) s.fin.pendente.manutencao += C.facilities[f.type]?.manut || 0;
   dailyAnimals(s);
-  for (const st of [...s.staff]) if (st.sat < 0.25 && rnd(s) < 0.3) { fireById(s, st.id); log(s, `${st.name} pediu demissão (insatisfação).`, 'ruim'); }
+  for (const st of [...s.staff]) if (st.sat < 0.25 && rnd(s) < 0.3) { fireById(s, st.id); log(s, `${st.name} pediu demissão (insatisfação).`, 'ruim'); noticia(s, 'demissao', { nome: st.name, role: st.role, motivo: 'Pediu para sair: estava insatisfeito(a).' }); }
   // 1.8: aumento recusado 2 vezes e satisfação baixa: pode pedir demissão
-  for (const st of [...s.staff]) if (querSair(s, st) && rnd(s) < 0.15) { fireById(s, st.id); log(s, `${st.name} pediu demissão (aumento recusado).`, 'ruim'); }
+  for (const st of [...s.staff]) if (querSair(s, st) && rnd(s) < 0.15) { fireById(s, st.id); log(s, `${st.name} pediu demissão (aumento recusado).`, 'ruim'); noticia(s, 'demissao', { nome: st.name, role: st.role, motivo: 'Pediu para sair depois de ter o aumento recusado.' }); }
   carreiraDia(s);
   const t = s.stats.today, inc = Object.values(t.inc).reduce((a, b) => a + b, 0), exp = Object.values(t.exp).reduce((a, b) => a + b, 0);
   s.stats.history.push({ dia: s.clock.day, inc, exp, visitantes: s.stats.visitantesHoje, det: t });
   if (s.stats.history.length > 30) s.stats.history.shift();
+  socialDia(s); // 1.8.6: nota online do dia e jornal da manhã
   s.stats.today = blankDay(); s.stats.visitantesHoje = 0;
   if (s.clock.day > 0 && s.clock.day % MES === 0) closeMonth(s);
   if (s.money < -20000) log(s, 'O caixa está muito negativo. Ajuste preços ou corte custos.', 'ruim');
@@ -178,6 +180,7 @@ export function hire(s, candId, turno) {
   // 1.7.3: turno escolhido na contratação (sem escolha: o que falta no setor); noite só para tratador, veterinário e segurança
   if (c.role !== 'subgerente') { let t = TURNOS[turno] ? turno : turnoSugerido(s, c.role); if (t === 'noite' && !NOITE_ROLES.has(c.role)) t = 'dia'; person.turno = t; person.adic = TURNOS[t].mult; person.pausas = null; }
   if (c.role === 'subgerente') s.managers.push(person); else s.staff.push(person);
+  noticia(s, 'contratacao', { nome: c.name, role: c.role, staff: person.id });
   log(s, `${c.name} foi contratado(a) como ${content(s).roles[c.role].nome.toLowerCase()}.`, 'bom');
   return { ok: true, person };
 }
@@ -193,7 +196,7 @@ export function expandArea(s, now = Date.now()) {
   if (s.money < cost) return { ok: false, msg: 'Dinheiro insuficiente.' };
   spend(s, 'construcao', cost); s.areaLevel++;
   fillCandidates(s, now, 10);
-  log(s, `Nova área inaugurada! Chegaram novos currículos.`, 'bom');
+  log(s, `Nova área inaugurada! Chegaram novos currículos.`, 'bom'); noticia(s, 'area');
   return { ok: true };
 }
 
@@ -213,7 +216,7 @@ export const METAS = [
   { id: 'est5', nome: '5 estrelas', desc: 'Alcance 5 estrelas de reputação.', premio: 25000, ok: s => s.stats.rep.total >= 0.95 },
 ];
 export function checkMetas(s) {
-  for (const m of METAS) if (!s.metas[m.id] && m.ok(s)) { s.metas[m.id] = s.clock.min; earn(s, 'metas', m.premio); log(s, `Meta concluída: ${m.nome} (+R$ ${m.premio.toLocaleString('pt-BR')})`, 'bom'); }
+  for (const m of METAS) if (!s.metas[m.id] && m.ok(s)) { s.metas[m.id] = s.clock.min; earn(s, 'metas', m.premio); log(s, `Meta concluída: ${m.nome} (+R$ ${m.premio.toLocaleString('pt-BR')})`, 'bom'); noticia(s, 'meta', { nome: m.nome }); }
 }
 
 // ---------- simulação abstrata: app fechado e avanço de relógio ----------

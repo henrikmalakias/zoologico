@@ -74,6 +74,7 @@ urso_polar: { nome:'Urso-polar', custo:22000, bioma:'artico', dieta:'Carnívoro'
 
 **facilities** `{ nome, w, h, custo, cor, manut, venda?, custoVenda?, parecido, comportamento, obraMin? }`
 - `obraMin` (opcional, desde a 1.8.3): minutos reais de obra. Sem ele a duração sai do custo (3 a 12 min; abaixo de R$ 1.000 fica instantâneo). Recintos, tocas e ampliações calculam a duração sozinhos (pelo tamanho), sem campo novo.
+- `vagas` e `atende` (opcionais, desde a 1.8.6, para `comida`, `compras` e `banheiro`): quantos visitantes são atendidos ao mesmo tempo e quantos minutos de jogo leva cada atendimento. Sem eles valem os do base (lanchonete 3 e 6 min, banheiro 4 e 3 min, loja 4 e 5 min). Com mais gente que isso, forma-se fila na porta. Nada mais muda para as DLCs: rede social, jornal, emojis e o jeito dos animais funcionam sozinhos com qualquer espécie e instalação.
 - `parecido`: id de instalação do base cujo desenho será reaproveitado (`lanchonete`, `banheiro`, `loja`, `mesas`, `playground`, `placa`, `centro`, `clinica`).
 - `comportamento`: `comida` (como lanchonete, usa `venda`/`custoVenda` dela) | `compras` (como loja) | `banheiro` | `lazer` (como playground) | `mesas` | `descanso` (como banco) | `clinica` (desde a 1.7.2c: interna os casos graves; use `vagas`, padrão 2). Sem `comportamento` = só decoração.
 

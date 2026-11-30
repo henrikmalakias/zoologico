@@ -1,4 +1,5 @@
 import { content, papel } from '../content/registry.js';
+import { noticia } from './social.js';
 import { centerCell, perimeter, routeInside } from './habshape.js';
 import { clamp, rnd, uid, log, dist, hourOf } from './util.js';
 import { MAP, tileToWorld, worldToTile, astar, staffPassable, accessTile, idx, isPathT } from './grid.js';
@@ -321,6 +322,8 @@ export function updateStaff(s, gameMin, ctx) {
         }
       }
     }
+    // 1.8.6: conversando com um visitante (elogio ou reclamação): para uns segundos virado para ele
+    if (!ctx.abstract && st._papo > 0) { st._papo -= ctx.realDt * ctx.moveMul; if (st._papoRot != null) st.rot = st._papoRot; continue; }
     const t = st.task; if (!t) continue;
     if (t.type === 'recapture' && t.phase === 'travel') { const a = s.animals.find(a => a.id === t.target); if (!a || !a.escaped) { cancelTask(s, st); continue; } if (!a.escaping) { t.dest.x = a.x; t.dest.z = a.z; } }
     if ((t.type === 'transfer' || t.modo === 'internar') && t.phase === 'travel' && !t.pre) { const a = s.animals.find(a => a.id === t.target); if (!a || a.escaped || a.internado) { cancelTask(s, st); continue; } t.dest.x = a.x; t.dest.z = a.z; }
@@ -527,6 +530,7 @@ export function atacarFuncionario(s, st, a, manso) {
   cancelTask(s, st); st.veh = null; st.ferido = s.clock.min + (trait(st, 'socorrista') ? 720 : 1440);
   if (h) { h.feridoRisco = s.clock.min + 120; h.feridoNome = st.name; }
   s.stats.feridos = (s.stats.feridos || 0) + 1;
+  noticia(s, 'ataque', { nome: st.name, role: st.role, staff: st.id, animal: a.name, sp: a.sp, recinto: h?.name }); st._emo = { k: 'medo', t: 5 };
   log(s, `${a.name} (${S?.nome || '?'}) atacou ${st.name} no ${h?.name || 'recinto'}. Ninguém morreu, mas ${st.name} se feriu e fica ${trait(st, 'socorrista') ? 'meio dia' : '1 dia'} de jogo afastado(a).`, 'perigo');
   startTask(s, st, 'ferido', 0);
   refreshAlerts(s);

@@ -1,4 +1,5 @@
 import { content } from '../content/registry.js';
+import { noticia } from './social.js';
 import { clamp, rnd, uid, log } from './util.js';
 import { MAP, idx, inMap, inArea, inLote, RUA, rebuildOcc, isPath, isPathT, accessTile, orientFacility, viewTiles, tileToWorld, CW, ci, tileCorners, tileSlope, WATER_Y, worldToTile, fixShore, refreshAfterPaint } from './grid.js';
 import { removeFurnAt, addFurnNear } from './furn.js';
@@ -395,6 +396,7 @@ export function buyAnimal(s, sp, tx, ty) {
   if (same.length) a.sex = same.filter(b => b.sex === 'M').length > same.filter(b => b.sex === 'F').length ? 'F' : 'M';
   s.animals.push(a); spend(s, 'animais', S.custo);
   log(s, `${a.name} (${S.nome}, ${a.sex === 'M' ? 'macho' : 'fêmea'}) chegou ao ${h.name}.`, 'bom');
+  noticia(s, 'chegou', { nome: a.name, sp, recinto: h.name });
   return R(true, '', { animal: a });
 }
 export function sellAnimal(s, id) {

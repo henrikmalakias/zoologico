@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.5
+# Projeto Zoológico — v1.8.6
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -167,3 +167,11 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Save: nada novo (SCHEMA 12). Contrato de DLC sem campo novo (espécie sem retrato próprio ganha retrato automático).
 - Testes: `tests/v185.test.js`; navegador: `tests/v185_paineis.py URL PREFIXO perfil eco` (cada painel, retratos e avatares, estados vazios) e `tests/v185_save.py` (save da 1.8.4b aberto na 1.8.5, build antiga em :8766).
 
+
+## Comunicação e inteligência (1.8.6)
+- Escolhas do usuário: posts por evento + rotina (3 a 6 por dia) e jornal diário; interações reclamar e elogiar (mudam a satisfação dos dois e dão experiência); emojis de necessidades, humor, cenas de animal e trabalho; inteligência nos visitantes (reação, filas de verdade) e nos animais (jeito); carreira na comunicação (posts e jornal); nota online com peso médio; Modo Tranquilo com reclamações pela metade; ideias guardadas para uma DLC "Mídia e Eventos"; telas: rede social no celular (proposta B) + jornal de papel (proposta A).
+- `src/sim/social.js`: estado `s.social` (posts, jornal, nota, histórico, efeito, acumulado do dia) com sorteio próprio (`social.rng`), textos escritos no jogo, `noticia()` chamada nos acontecimentos (fuga, ataque, filhote, chegada, obra, morte, promoção, contratação, demissão, meta, área), `socialTick` a cada 15 min de jogo e `socialDia` à meia-noite (nota → `efeito.vis` em `arrivalRate`, `efeito.rep` em `updateRep`; jornal com manchete pela prioridade). No máximo 2 posts de cena e 2 de conversa por dia. Jeito dos animais por `jeitoPorId(id)` (não mexe no sorteio do jogo).
+- `src/sim/visitors.js`: perfis, filas (`ATENDE`: lanchonete 3 × 6 min, banheiro 4 × 3 min, loja 4 × 5 min; paciência 20 min de jogo; fila refeita a cada passo por `montaFilas`), cenas (`cenaDe`, `olharCena`), conversa com a equipe (`conversar`; o funcionário para uns segundos em `staff.js` com `_papo`), queixas (`v.queixa`), recintos ainda não vistos primeiro, fila estimada na visita virtual. `src/sim/animals.js`: pesos do jeito na escolha e ida à cerca do curioso.
+- UI: `src/ui/social.js` (celular ZooPosts com Posts/Jornal/Nota e jornal de papel, também na aba Jornal da Gerência), `src/ui/emojis.js` (balões em DOM projetados na tela, só de perto e no AO VIVO, 6/10/16 por perfil, sem animação na Economia), botão Social na barra com contador, opção "Emojis dos personagens" em Configurações, jeito na ficha do animal. O modal escolhe a moldura pelo `dataset.mcls` do conteúdo; a lista do celular mantém a rolagem quando o painel é redesenhado.
+- Save: SCHEMA 13 (migração 12 → 13: rede social vazia com a nota pela satisfação atual e um jeito para cada animal). Contrato de DLC: só campos opcionais `vagas`/`atende` nas instalações.
+- Testes: `tests/v186.test.js`; navegador: `tests/v186_browser.py NOVO VELHO` (save da 1.8.5 aberto na 1.8.6, rede social, nota, jornal, filas, conversa, emojis de perto/longe/AO VIVO nos 3 perfis com e sem Economia, ficha com o jeito).

@@ -1,5 +1,6 @@
 // 1.8: carreira da equipe: experiência e níveis, cursos (feitos na folga), pedidos de aumento,
 // entrevista do currículo, período de experiência e rescisão.
+import { noticia } from './social.js';
 import { content } from '../content/registry.js';
 import { TRACOS_EQUIPE, TRACOS_GERENTE } from '../content/base.js';
 import { clamp, rnd, log } from './util.js';
@@ -61,6 +62,7 @@ export function ganhaXp(s, p, v) {
   while ((p.nivel || 0) < NIVEIS.length - 1 && p.xp >= NIVEIS[(p.nivel || 0) + 1].xp) {
     const a = NIVEIS[p.nivel || 0], b = NIVEIS[(p.nivel || 0) + 1];
     p.nivel = (p.nivel || 0) + 1; p.expected = r5(p.expected * b.sal / a.sal);
+    noticia(s, 'promocao', { nome: p.name, nivel: b.nome, role: p.role, staff: p.id }); p._emo = { k: 'orgulhoso', t: 5 };
     log(s, `${p.name} subiu para ${b.nome}: serviço ${Math.round((b.vel - 1) * 100)}% mais rápido. Salário esperado agora: R$ ${p.expected}/dia.`, 'bom');
   }
 }
@@ -85,6 +87,7 @@ export function demitir(s, id, fire) {
   const v = rescisao(s, p);
   if (v) { s.money -= v; s.stats.today.exp.salarios = (s.stats.today.exp.salarios || 0) + v; }
   fire(s, id);
+  noticia(s, 'demissao', { nome: p.name, role: p.role, motivo: v ? 'O zoo agradece pelo trabalho.' : 'Saiu ainda no período de experiência.' });
   log(s, v ? `${p.name} foi demitido(a). Rescisão: R$ ${v.toLocaleString('pt-BR')}.` : `${p.name} foi dispensado(a) no período de experiência, sem custo.`, 'info');
   return { ok: true, custo: v };
 }

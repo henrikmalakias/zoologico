@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.5';
+export const APP_VERSION = '1.8.6';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,16 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.6', data: '29/11/2026', titulo: 'Versão 1.8.6: rede social, jornal e personagens mais espertos', itens: [
+    'Rede social do zoo num celular (botão Social na barra): os visitantes postam sobre a visita, com estrelas, foto dos animais e um contador de posts novos',
+    'Nota online: a média das estrelas do dia. Nota boa traz mais visitantes e um pouco de reputação no dia seguinte; nota ruim afasta (fuga, sujeira, fila e preço alto viram reclamação)',
+    'Jornal "Gazeta do Zoo" toda manhã, no celular e na Gerência: manchete do dia, promoções, contratações, filhotes, reclamações dos leitores e curiosidades',
+    'Filas de verdade na lanchonete, no banheiro e na loja: quem espera demais desiste e reclama',
+    'Visitantes com jeito próprio (curioso, comilão, apressado, fotógrafo, sossegado): param para ver os animais brincando, preferem recintos que ainda não viram e conversam com a equipe',
+    'Visitantes reclamam ou elogiam os funcionários: muda a satisfação dos dois e dá experiência na carreira',
+    'Cada animal tem um jeito (brincalhão, curioso, tímido, preguiçoso ou comilão), que aparece na ficha e muda o que ele faz',
+    'Emojis acima de visitantes e funcionários (fome, banheiro, cansaço, alegria, bronca, susto, cenas dos animais), de perto e no AO VIVO; dá para desligar em Configurações',
+  ] },
   { versao: '1.8.5', data: '29/11/2026', titulo: 'Versão 1.8.5: fichas e painéis no estilo álbum de figurinhas', itens: [
     'Fichas novas no estilo álbum de figurinhas: foto do animal tirada do próprio modelo 3D, nome numa placa de madeira, números em quadradinhos com ícone e botões redondos',
     'Funcionários com avatar: rosto e uniforme da função, selo do nível (de Júnior a Especialista) e anel colorido com o humor',

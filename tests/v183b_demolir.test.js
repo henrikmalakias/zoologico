@@ -224,7 +224,7 @@ ok(semAgua.every(sp => !C.species[sp].agua), 'as 6 espécies sem lago obrigatór
   const s = base(), hp = construirRapido(s, 'hipopotamo', 22, 14), z = construirRapido(s, 'zebra', 46, 14);
   executarDemolir(s, { modo: 'recinto', ...meio(hp.hab) }, { aterrar: true, now: T0 }); lagoNoRecinto(s, z.hab, { now: T0 });
   const o = JSON.parse(JSON.stringify(serialize(s))), m = deserialize(o);
-  ok(m.schemaVersion === SCHEMA && SCHEMA === 12, 'save continua no SCHEMA 12 (sem campo obrigatório novo)');
+  ok(m.schemaVersion === SCHEMA && SCHEMA >= 12, 'save no SCHEMA 12 ou mais novo (sem campo obrigatório novo da 1.8.3b)');
   ok(m.obras.map(x => x.tipo).sort().join() === 'aterro,lago' && m.obras.every(x => x.cells?.length), 'aterro e lago em obra continuam depois de salvar');
   rebuildOcc(m); OB.obraTick(m, T0 + 10 * MIN);
   ok(!m.obras.length && agua(m, m.habitats.find(h => h.name === z.hab.name)).length === 6, 'e terminam depois de carregar');

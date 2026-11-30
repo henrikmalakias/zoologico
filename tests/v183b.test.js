@@ -180,7 +180,7 @@ for (const sp of Object.keys(C.species)) {
 
 // ---- save 12 e migração do save 11 ----
 {
-  ok(SCHEMA === 12 && typeof MIGRATIONS[11] === 'function', 'save 12 com migração 11 → 12');
+  ok(SCHEMA >= 12 && typeof MIGRATIONS[11] === 'function', 'save 12 (ou mais novo) com migração 11 → 12');
   const s = base(), r = construirRapido(s, 'macaco', 30, 14, { obra: true, now: T0 }); placeFacility(s, 'loja', 37, 34, { obra: true, now: T0 });
   const o = JSON.parse(JSON.stringify(serialize(s))), m = deserialize(o);
   ok(m.obras.length === 2 && m.aCaminho.length === C.species.macaco.social.min && habById(m, r.hab.id).obra === r.obra.id, 'obras e a lista a caminho voltam do save');
@@ -190,12 +190,12 @@ for (const sp of Object.keys(C.species)) {
   const o11 = JSON.parse(JSON.stringify(serialize(v))); o11.schemaVersion = 11; delete o11.obras; delete o11.aCaminho; delete o11.obraGratis;
   const antes = { hab: o11.habitats.length, an: o11.animals.length, fac: o11.facilities.length, money: o11.money, tocas: o11.tocas.length, furn: o11.furn.length };
   const mv = deserialize(o11);
-  ok(mv.schemaVersion === 12 && Array.isArray(mv.obras) && !mv.obras.length && Array.isArray(mv.aCaminho) && mv.obraGratis === false, 'migração cria as listas vazias');
+  ok(mv.schemaVersion === SCHEMA && Array.isArray(mv.obras) && !mv.obras.length && Array.isArray(mv.aCaminho) && mv.obraGratis === false, 'migração cria as listas vazias');
   ok(mv.habitats.length === antes.hab && mv.animals.length === antes.an && mv.facilities.length === antes.fac && mv.money === antes.money && mv.tocas.length === antes.tocas && mv.furn.length === antes.furn, 'save antigo: nada se perde (recintos, animais, prédios, dinheiro, tocas, mobiliário)');
   ok(mv.habitats.every(h => !h.obra) && mv.facilities.some(f => f.type === 'lanchonete'), 'o que já estava construído continua pronto');
   // migra a cadeia inteira a partir do 10
   const o10 = JSON.parse(JSON.stringify(serialize(v))); o10.schemaVersion = 10; delete o10.obras; delete o10.aCaminho;
-  ok(deserialize(o10).schemaVersion === 12, 'save 10 também chega ao 12');
+  ok(deserialize(o10).schemaVersion === SCHEMA, 'save 10 também chega ao atual');
 }
 
 // ---- prédio de DLC sem campo novo, e com obraMin opcional ----

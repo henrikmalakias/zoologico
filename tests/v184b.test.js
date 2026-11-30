@@ -101,7 +101,7 @@ ok(/PERFIS = \{ baixo: 'Leve', alto: 'Equilibrado', ultra: 'Máximo' \}/.test(ui
 ok(/Máximo para Equilibrado/.test(main) && /mudado para Leve/.test(main), 'ajuste automático desce de perfil (Máximo → Equilibrado → Leve)');
 
 // 7) save: sem campo novo; quem estava em Baixo/Alto/Ultra continua com o mesmo valor (vira o perfil equivalente)
-ok(SCHEMA === 12, 'save continua no SCHEMA 12 (nenhum campo novo)');
+ok(SCHEMA >= 12, 'save no SCHEMA 12 ou mais novo (a 1.8.4b não pôs campo novo)');
 for (const q of ['baixo', 'alto', 'ultra']) { const s = newGame(1e12); s.settings.quality = q; s.settings.autoQualidade = rnd() < 0.5; const s2 = deserialize(JSON.parse(JSON.stringify(serialize(s))));
   ok(s2.settings.quality === q && s2.settings.autoQualidade === s.settings.autoQualidade, `save com gráfico "${q}" carrega no perfil ${{ baixo: 'Leve', alto: 'Equilibrado', ultra: 'Máximo' }[q]}`); }
 

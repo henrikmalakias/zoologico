@@ -4,9 +4,12 @@ import { limparRuaDaFrente } from '../sim/build.js';
 import { distribuirTurnos } from '../sim/turnos.js';
 import { migrarCarreira, prepara } from '../sim/carreira.js';
 import { content } from '../content/registry.js';
+import { migrarSocial, prepSocial, jeitoPorId } from '../sim/social.js';
 
 // Migrações: cada função leva o save da versão N para N+1.
 export const MIGRATIONS = {
+  // v12 -> v13 (versão 1.8.6): rede social, jornal e nota online (começam vazios, nota pela satisfação atual) e o jeito de cada animal
+  12: s => { migrarSocial(s); s.schemaVersion = 13; return s; },
   // v11 -> v12 (versão 1.8.3): tempo de obra. Nada muda no que já existe: tudo o que estava construído continua pronto;
   // só entram a lista de obras em andamento e a lista de animais "a caminho" (vazias)
   11: s => { s.obras = s.obras || []; s.aCaminho = s.aCaminho || []; s.obraGratis = false; s.schemaVersion = 12; return s; },
@@ -88,6 +91,7 @@ export function deserialize(o) {
     if (a.internado && !s.facilities.some(f => f.id === a.internado)) a.intAte = 0; // clínica sumiu: alta no próximo passo
   }
   s.furn = s.furn || []; s.vstock = [];
+  prepSocial(s); for (const a of s.animals) a.jeito ||= jeitoPorId(a.id);
   rebuildOcc(s);
   const C = content(s);
   for (const f of s.facilities) { const d = C.facilities[f.type]; if (d && !d.fixo && f.dir == null) f.dir = orientFacility(s, f, d); }
