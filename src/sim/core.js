@@ -11,8 +11,10 @@ import { updateRua } from './rua.js';
 import { obraTick } from './obras.js';
 import { prepSocial, novoSocial, socialTick, socialDia, noticia } from './social.js';
 import { prepara, carreiraHora, carreiraDia, querSair, magoa, EXP_DIAS, DIA } from './carreira.js';
+import { gastosDia, manutParque, encargosDia, impostoDe, receitaTributavel, reajusteAnual, prepCond } from './gastos.js';
+import { novoProg, progressoDia, progressoMes, checkDesafios, temProjeto, prog } from './progresso.js';
 
-export const SCHEMA = 13;
+export const SCHEMA = 14;
 export const SPEEDS = [0, 1, 2, 3]; // multiplicador da velocidade normal
 export const MES = 30;
 // segundos de jogo por segundo real na velocidade normal (depende da hora: dia devagar, noite rápida)
@@ -32,7 +34,7 @@ export function newGame(now = Date.now(), opts = {}) {
     candidates: [], hiring: { nextAt: now + H2 },
     alerts: [], metas: {}, settings: { ...DEFAULT_SETTINGS(), tranquilo: !!opts.tranquilo, fugas: !opts.tranquilo },
     stats: { today: blankDay(), history: [], rep: { animais: 0.3, sustent: 0.6, educacao: 0, experiencia: 0.5, total: 0.35 }, sat: 0.6, visitantesHoje: 0, visitorsIn: 0, mortes: 0, feridos: 0 },
-    rua: { proxOnibus: 0 }, social: novoSocial((now % 2147483647) ^ 0x2545f491), log: [], acc: { hour: 0, q: 0, arr: 0 }, fin: { pendente: { salarios: 0, manutencao: 0 }, meses: [], novo: null },
+    rua: { proxOnibus: 0 }, social: novoSocial((now % 2147483647) ^ 0x2545f491), log: [], acc: { hour: 0, q: 0, arr: 0 }, fin: { pendente: { salarios: 0, manutencao: 0, parque: 0, encargos: 0 }, meses: [], novo: null }, prog: novoProg(),
   };
   // layout inicial: entrada ao sul e caminhos principais
   s.facilities.push({ id: uid(s), type: 'entrada', tx: 35, ty: 51, pack: 'base' });
@@ -89,6 +91,7 @@ function hourTick(s) {
   carreiraHora(s, s._ctx);
   updateRep(s);
   checkMetas(s);
+  checkDesafios(s, METAS); // 1.8.7: desafios sem fim depois das metas fixas
 }
 export function updateRep(s) {
   const r = s.stats.rep, C = content(s);
@@ -100,37 +103,48 @@ export function updateRep(s) {
   const habs = s.habitats.filter(h => an.some(a => a.hab === h.id));
   const placas = s.facilities.filter(f => f.type === 'placa');
   const withSign = habs.filter(h => placas.some(p => p.tx >= h.x - 3 && p.tx <= h.x + h.w + 2 && p.ty >= h.y - 3 && p.ty <= h.y + h.h + 2)).length;
-  r.educacao = habs.length ? withSign / habs.length : 0;
+  r.educacao = clamp((habs.length ? withSign / habs.length : 0) + (temProjeto(s, 'educativo') && habs.length ? 0.1 : 0)); // 1.8.7: Programa educativo
   r.experiencia = s.stats.sat;
   const fug = s.animals.some(a => a.escaped) ? 0.15 : 0;
   const target = clamp((r.animais + r.sustent + r.educacao + r.experiencia) / 4 - fug + (s.social?.efeito?.rep || 0)); // 1.8.6: nota online de ontem
   r.total = clamp(r.total + (target - r.total) * 0.2);
 }
-export function fixedDaily(s) { const C = content(s); return [...s.staff, ...s.managers].reduce((t, p) => t + salarioDia(p), 0) + s.facilities.reduce((t, f) => t + (C.facilities[f.type]?.manut || 0), 0); }
+export function fixedDaily(s) { const C = content(s); return [...s.staff, ...s.managers].reduce((t, p) => t + salarioDia(p), 0) + s.facilities.reduce((t, f) => t + (C.facilities[f.type]?.manut || 0), 0) + encargosDia(s) + manutParque(s); } // 1.8.7: + encargos e manutenção do parque
 function closeMonth(s) {
   const P = s.fin.pendente, mes = s.clock.day / MES;
   const dias = s.stats.history.slice(-MES);
-  const receitas = dias.reduce((t, d) => t + d.inc, 0), consumo = dias.reduce((t, d) => t + d.exp, 0);
+  const receitas = dias.reduce((t, d) => t + d.inc, 0);
   const visitantes = dias.reduce((t, d) => t + d.visitantes, 0);
   const cat = {}; for (const d of dias) for (const [k, v] of Object.entries(d.det.exp)) cat[k] = (cat[k] || 0) + v;
+  // 1.8.7 (correção): o pagamento do fechamento anterior cai no 1º dia deste mês; não conta de novo como consumo
+  const consumo = Math.max(0, dias.reduce((t, d) => t + d.exp, 0) - (s.fin.pagoFech || 0));
+  for (const [k, v] of Object.entries(s.fin.pagoCat || {})) if (cat[k] != null) cat[k] = Math.max(0, cat[k] - v);
+  // 1.8.7: além de salários e manutenção dos prédios: manutenção do parque, encargos e impostos sobre a receita do mês
+  const tributavel = receitaTributavel(dias), impostos = impostoDe(s, tributavel), parque = P.parque || 0, encargos = P.encargos || 0;
   spend(s, 'salarios', P.salarios); spend(s, 'manutencao', P.manutencao);
-  const fixos = P.salarios + P.manutencao;
+  if (parque) spend(s, 'parque', parque); if (encargos) spend(s, 'encargos', encargos); if (impostos) spend(s, 'impostos', impostos);
+  const fixos = P.salarios + P.manutencao + parque + encargos + impostos;
   const n = Math.max(1, dias.length);
-  const rep = { mes, receitas, consumo, fixos, salarios: P.salarios, manutencao: P.manutencao, saldo: receitas - consumo - fixos, visitantes, cat, caixa: s.money,
-    previsao: { receitas: ((receitas - dias.reduce((t, d) => t + (d.det.inc.metas || 0), 0)) / n) * MES, consumo: ((consumo - (cat.construcao || 0) - (cat.animais || 0)) / n) * MES, fixos: fixedDaily(s) * MES } };
+  const recPrev = ((receitas - dias.reduce((t, d) => t + (d.det.inc.metas || 0), 0)) / n) * MES;
+  const rep = { mes, receitas, consumo, fixos, salarios: P.salarios, manutencao: P.manutencao, parque, encargos, impostos, tributavel, saldo: receitas - consumo - fixos, visitantes, cat, caixa: s.money,
+    previsao: { receitas: recPrev, consumo: ((consumo - (cat.construcao || 0) - (cat.animais || 0) - (cat.reformas || 0) - (cat.licencas || 0)) / n) * MES, fixos: fixedDaily(s) * MES + impostoDe(s, (receitaTributavel(dias) / n) * MES) } };
   rep.previsao.saldo = rep.previsao.receitas - rep.previsao.consumo - rep.previsao.fixos;
   s.fin.meses.push(rep); if (s.fin.meses.length > 24) s.fin.meses.shift();
-  s.fin.pendente = { salarios: 0, manutencao: 0 }; s.fin.novo = mes;
-  log(s, `Fechamento do mês ${mes}: salários e manutenção pagos (R$ ${Math.round(fixos).toLocaleString('pt-BR')}). Saldo do mês: R$ ${Math.round(rep.saldo).toLocaleString('pt-BR')}.`, rep.saldo >= 0 ? 'bom' : 'ruim');
+  s.fin.pendente = { salarios: 0, manutencao: 0, parque: 0, encargos: 0 }; s.fin.novo = mes; s.fin.pagoFech = fixos; s.fin.pagoCat = { salarios: P.salarios, manutencao: P.manutencao, parque, encargos, impostos };
+  log(s, `Fechamento do mês ${mes}: salários, encargos, manutenção e impostos pagos (R$ ${Math.round(fixos).toLocaleString('pt-BR')}). Saldo do mês: R$ ${Math.round(rep.saldo).toLocaleString('pt-BR')}.`, rep.saldo >= 0 ? 'bom' : 'ruim');
+  noticia(s, 'fechamento', { mes, saldo: Math.round(rep.saldo), impostos: Math.round(impostos) });
+  progressoMes(s, rep.saldo);
+  if (mes % 12 === 0) reajusteAnual(s); // 1.8.7: reajuste anual dos salários
 }
 export const stars = s => Math.round(s.stats.rep.total * 50) / 10;
 
 function dayTick(s) {
   const C = content(s);
   // salários e manutenção se acumulam e são pagos no fechamento do mês
-  s.fin ||= { pendente: { salarios: 0, manutencao: 0 }, meses: [], novo: null };
+  s.fin ||= { pendente: { salarios: 0, manutencao: 0, parque: 0, encargos: 0 }, meses: [], novo: null };
   for (const st of [...s.staff, ...s.managers]) s.fin.pendente.salarios += salarioDia(st);
   for (const f of s.facilities) s.fin.pendente.manutencao += C.facilities[f.type]?.manut || 0;
+  gastosDia(s, s._ctx); // 1.8.7: manutenção do parque, encargos e desgaste dos prédios
   dailyAnimals(s);
   for (const st of [...s.staff]) if (st.sat < 0.25 && rnd(s) < 0.3) { fireById(s, st.id); log(s, `${st.name} pediu demissão (insatisfação).`, 'ruim'); noticia(s, 'demissao', { nome: st.name, role: st.role, motivo: 'Pediu para sair: estava insatisfeito(a).' }); }
   // 1.8: aumento recusado 2 vezes e satisfação baixa: pode pedir demissão
@@ -140,6 +154,7 @@ function dayTick(s) {
   s.stats.history.push({ dia: s.clock.day, inc, exp, visitantes: s.stats.visitantesHoje, det: t });
   if (s.stats.history.length > 30) s.stats.history.shift();
   socialDia(s); // 1.8.6: nota online do dia e jornal da manhã
+  progressoDia(s); // 1.8.7: pontos de pesquisa e conservação, desafios
   s.stats.today = blankDay(); s.stats.visitantesHoje = 0;
   if (s.clock.day > 0 && s.clock.day % MES === 0) closeMonth(s);
   if (s.money < -20000) log(s, 'O caixa está muito negativo. Ajuste preços ou corte custos.', 'ruim');
@@ -214,6 +229,11 @@ export const METAS = [
   { id: 'colecao', nome: 'Coleção completa', desc: 'Tenha as 10 espécies do jogo base ao mesmo tempo.', premio: 40000, ok: s => Object.keys(BASE_SPECIES).every(sp => s.animals.some(a => a.sp === sp)) },
   { id: 'bem', nome: 'Bem-estar exemplar', desc: 'Bem-estar médio acima de 85% com 8 animais ou mais.', premio: 10000, ok: s => s.animals.length >= 8 && s.stats.rep.animais > 0.85 },
   { id: 'est5', nome: '5 estrelas', desc: 'Alcance 5 estrelas de reputação.', premio: 25000, ok: s => s.stats.rep.total >= 0.95 },
+  // 1.8.7: progressão e gastos
+  { id: 'pesq1', nome: 'Primeira descoberta', desc: 'Conclua um projeto de pesquisa (Metas > Pesquisa).', premio: 4000, ok: s => Object.keys(s.prog?.proj || {}).length >= 1 },
+  { id: 'lib1', nome: 'Espécie nova', desc: 'Libere uma espécie trancada (Metas > Espécies).', premio: 6000, ok: s => (s.prog?.nLib || 0) >= 1 },
+  { id: 'reforma1', nome: 'Casa nova', desc: 'Reforme um prédio desgastado.', premio: 3000, ok: s => (s.prog?.reformas || 0) >= 1 },
+  { id: 'azul', nome: 'Mês no azul', desc: 'Feche um mês com saldo positivo, depois dos impostos.', premio: 5000, ok: s => (s.fin?.meses || []).some(m => m.impostos != null && m.saldo > 0) },
 ];
 export function checkMetas(s) {
   for (const m of METAS) if (!s.metas[m.id] && m.ok(s)) { s.metas[m.id] = s.clock.min; earn(s, 'metas', m.premio); log(s, `Meta concluída: ${m.nome} (+R$ ${m.premio.toLocaleString('pt-BR')})`, 'bom'); noticia(s, 'meta', { nome: m.nome }); }

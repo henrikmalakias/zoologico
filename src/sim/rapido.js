@@ -15,6 +15,7 @@ import { tocasDe, tocaVagas, TOCA_MAX, tocaCells, ladoTiles } from './tocas.js';
 import { edges, walkSet, cellSet, DIRS, cellXY, touch, ensureCells } from './habshape.js';
 import { encomendar, aCaminhoDe, tocasEmObra, ampliacaoDe, OBRA, custoCavar, extraLago, duracaoHab, duracaoLago, iniciarObra, obras as listaObras } from './obras.js';
 import { cavar } from './lagos.js';
+import { liberada } from './progresso.js';
 
 const R = (ok, msg = '', extra = {}) => ({ ok, msg, ...extra });
 const BRL = v => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
@@ -132,6 +133,7 @@ const CANTEIROS = 6;
 // prévia: onde o recinto encaixa perto do toque e quanto custa tudo
 export function planoRapido(s, sp, tx, ty, opts = {}) {
   const C = content(s), S = C.species[sp]; if (!S) return R(false, 'Animal indisponível.');
+  if (!liberada(s, sp)) return R(false, `${S.nome} ainda está trancado. Veja como liberar em Metas > Espécies.`, { trancada: true }); // 1.8.7
   if (!s._occ) rebuildOcc(s);
   const nec = necessidade(s, sp, opts.folga !== false, !!opts.lago);
   const forms = opts.dims ? [opts.dims] : formatos(nec.blocos), livre = bloqueios(s);
@@ -425,7 +427,8 @@ export function especiesCompativeis(s, h) {
     if (aqui.includes(sp) || S.inativo || S.bioma !== h.biome) continue;
     const B = S.barreira || {}; let motivo = '';
     if ((S.dieta === 'Carnívoro' && presa) || (S.dieta !== 'Carnívoro' && carn)) continue;
-    if (!F.fosso && (F.altura < (B.altura || 0) || F.resistencia < (B.resistencia || 0))) motivo = 'cerca fraca demais';
+    if (!liberada(s, sp)) motivo = 'trancada (Metas > Espécies)'; // 1.8.7
+    else if (!F.fosso && (F.altura < (B.altura || 0) || F.resistencia < (B.resistencia || 0))) motivo = 'cerca fraca demais';
     else if (sobeArvore(s, sp) && !F.teto && !F.fosso) motivo = 'precisa de viveiro com tela';
     else if ((S.agua || 0) > I.water || (S.aguaFunda || 0) > I.deep) motivo = 'precisa de lago';
     const min = Math.max(1, S.social?.min || 1);

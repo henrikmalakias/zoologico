@@ -5,6 +5,7 @@ import { MAP, idx, inMap, inArea, inLote, RUA, rebuildOcc, isPath, isPathT, acce
 import { removeFurnAt, addFurnNear } from './furn.js';
 import { newAnimal, habById } from './animals.js';
 import { spend, earn } from './staff.js';
+import { liberada } from './progresso.js';
 import { TOCA_MAX, DIRV, tocasDe, tocaCells, ladoTiles, ocupantes, modeloDoBioma, tocaEm, tocaLugar, tocaVagas } from './tocas.js';
 import { rectCells, ensureCells, cellSet, walkSet, edges, fitBox, touch, cellXY, biggestComponent, connected, DIRS, perimeter } from './habshape.js';
 import { iniciarObra, encomendar, duracaoHab, duracaoAmpliar, duracaoToca, duracaoFac, obraDoHab, ampliacaoDe, obrasDoHab, tocasEmObra, obraById, cancelarObra, limparDoHab, ganchos, obras as listaObras } from './obras.js';
@@ -385,6 +386,7 @@ export function placeFacility(s, type, tx, ty, opts = {}) {
 }
 export function buyAnimal(s, sp, tx, ty) {
   const S = content(s).species[sp]; if (!S) return R(false, 'Espécie indisponível.');
+  if (!liberada(s, sp)) return R(false, `${S.nome} ainda está trancado. Veja como liberar em Metas > Espécies.`, { trancada: true }); // 1.8.7
   const hid = inMap(tx, ty) ? s._occ.hab[idx(tx, ty)] : 0;
   if (!hid) return R(false, 'Toque dentro de um habitat.');
   if (s.money < S.custo) return R(false, 'Dinheiro insuficiente.');

@@ -445,3 +445,18 @@ textarea{border:2px solid var(--line);border-radius:10px;background:#fff}
 .jr-box .ic{display:inline-block;vertical-align:-3px;margin-right:3px;color:var(--leaf-d)}
 .jr-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px}
 .jr-nav .btn{display:inline-flex;align-items:center;gap:4px}
+/* ---------- 1.8.7: progressão (espécies trancadas, pesquisa, desafios) e reforma ---------- */
+.lockret{position:relative;display:inline-flex;flex:none}
+.lockret.on>:first-child{filter:grayscale(1) brightness(.75);opacity:.85}
+.lockret>i{position:absolute;right:-4px;bottom:-4px;display:flex;background:var(--cream);border:1.5px solid var(--line);border-radius:50%;padding:2px}
+.fig.esp.pronta{border-color:#6bb04a;box-shadow:0 0 0 3px #cfe8b8 inset,0 3px 0 var(--line)}
+.reqs{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.req{display:flex;align-items:center;gap:6px;font:600 13px var(--fh);color:var(--ink);background:var(--cream2);border-radius:10px;padding:3px 8px}
+.req span{flex:1;min-width:0}.req small{font:600 11px var(--fb, inherit);opacity:.75;white-space:nowrap}
+.req.ok{background:var(--leaf-l);color:#2f5e1e}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin:4px 0 8px}
+.libsp{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.libsp small{font:600 11px var(--fh);line-height:1.1}
+.fig.proj.feito{opacity:.8}
+.fig.desafio{border-color:#a48be6;box-shadow:0 0 0 3px #e6defa inset,0 3px 0 var(--line)}
+.lockbox{margin:6px 0 2px;padding:8px;border-radius:12px;background:var(--cream);border:2px dashed var(--line)}
+.lockbox>b{display:flex;align-items:center;gap:6px;font:700 14px var(--fh)}

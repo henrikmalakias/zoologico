@@ -767,7 +767,7 @@ export function dailyAnimals(s) {
     const S = C.species[a.sp]; if (!S || a.escaped) continue;
     const h = habById(s, a.hab); if (!h) continue;
     if (!a.sick) {
-      const p = 0.03 * (1.6 - a.welfare) * (1.6 - h.clean) * (h.checkupDay === day - 1 || h.checkupDay === day ? 0.5 : 1);
+      const p = 0.03 * (1.6 - a.welfare) * (1.6 - h.clean) * (h.checkupDay === day - 1 || h.checkupDay === day ? 0.5 : 1) * (s.prog?.proj?.vacinas ? 0.7 : 1); // 1.8.7: Vacinas
       if (rnd(s) < p) { a.sick = true; log(s, `${a.name} (${S.nome}) ficou doente.`, 'ruim'); }
     }
   }

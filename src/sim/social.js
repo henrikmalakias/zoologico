@@ -73,10 +73,15 @@ const T = {
   filhote: ['Nasceu um filhote no recinto {dosEsp}! Fofura demais!', 'Conhecemos o filhote {dosEsp}. Que lindo!'],
   chegou: ['Tem bicho novo no zoo: {osEsp}! Corre para ver!', 'Chegou morador novo no {recinto}. Que demais!'],
   obra: ['Recinto novo no zoo: {recinto}! Ficou lindo.'],
+  // 1.8.7
+  velho: ['{OP} está bem {velhinho}. Precisa de uma reforma!', 'Tinta descascando {naP}... dá uma reformada, zoo!', '{OP} já viu dias melhores.'],
+  reforma: ['{OP} {reformado} ficou {lindo}!', 'Tudo novinho {naP}. Gostei!'],
+  especie: ['Ouvi dizer que o zoo vai receber {osEsp}! Mal posso esperar!', 'Novidade: o zoo conseguiu licença para {osEsp}. Que demais!'],
+  pesquisa: ['O zoo está pesquisando: {pesquisa}. Que legal ver ciência de perto!'],
 };
-const TEMA = { animais: ['pata', 'Animais', '#5c9a3f'], cena: ['brilho', 'Animais', '#5c9a3f'], fila: ['relogio', 'Fila', '#c8432b'], sujeira: ['lixeira', 'Sujeira', '#c8432b'], preco: ['ingresso', 'Preço', '#c8432b'], barato: ['ingresso', 'Preço', '#5c9a3f'], lanche: ['lanche', 'Lanche', '#3d8f9e'], banheiro: ['agua', 'Banheiro', '#3d8f9e'], passeio: ['arvore', 'Passeio', '#3d8f9e'], equipe: ['team', 'Equipe', '#d9971f'], fuga: ['warn', 'Fuga', '#c8432b'], ataque: ['warn', 'Ataque', '#c8432b'], filhote: ['coracao', 'Filhote', '#5c9a3f'], chegou: ['novo', 'Novidade', '#7b5cd6'], obra: ['obra', 'Obra', '#d9971f'] };
+const TEMA = { animais: ['pata', 'Animais', '#5c9a3f'], cena: ['brilho', 'Animais', '#5c9a3f'], fila: ['relogio', 'Fila', '#c8432b'], sujeira: ['lixeira', 'Sujeira', '#c8432b'], preco: ['ingresso', 'Preço', '#c8432b'], barato: ['ingresso', 'Preço', '#5c9a3f'], lanche: ['lanche', 'Lanche', '#3d8f9e'], banheiro: ['agua', 'Banheiro', '#3d8f9e'], passeio: ['arvore', 'Passeio', '#3d8f9e'], equipe: ['team', 'Equipe', '#d9971f'], fuga: ['warn', 'Fuga', '#c8432b'], ataque: ['warn', 'Ataque', '#c8432b'], filhote: ['coracao', 'Filhote', '#5c9a3f'], chegou: ['novo', 'Novidade', '#7b5cd6'], obra: ['obra', 'Obra', '#d9971f'], velho: ['chave', 'Prédio velho', '#c8432b'], reforma: ['chave', 'Reforma', '#5c9a3f'], especie: ['cadeado', 'Novidade', '#7b5cd6'], pesquisa: ['lupa', 'Ciência', '#3d8f9e'] };
 export const temaInfo = t => TEMA[t] || ['balao', 'Visita', '#3d8f9e'];
-const NEG = new Set(['fila', 'sujeira', 'preco', 'fuga', 'ataque']);
+const NEG = new Set(['fila', 'sujeira', 'preco', 'fuga', 'ataque', 'velho']);
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const nomeEsp = (C, sp) => (C.species[sp]?.nome || 'animal').toLowerCase();
 // "as zebras", "dos leões": artigo e plural da espécie (iguais aos da construção rápida)
@@ -110,7 +115,7 @@ export const jornalNovo = s => { const J = s.social?.jornal?.[0]; return !!J && 
 
 // ---------- acontecimentos ----------
 // tipo: fuga, ataque, filhote, chegou, obra, morte, promocao, contratacao, demissao, meta, area, aumento
-const PRI = { fuga: 9, morte: 8, ataque: 8, filhote: 7, area: 6, chegou: 5, obra: 4, meta: 4, promocao: 3, demissao: 3, contratacao: 2 };
+const PRI = { fuga: 9, morte: 8, ataque: 8, filhote: 7, especie: 6, area: 6, chegou: 5, obra: 4, meta: 4, pesquisa: 4, fechamento: 3, reajuste: 3, reforma: 3, promocao: 3, demissao: 3, contratacao: 2 };
 export function noticia(s, tipo, d = {}) {
   if (!s || !s.clock) return;
   const S = prepSocial(s), D = { ...espD(s, d.sp), recinto: d.recinto || 'recinto', nome: d.nome || '', funcao: FUNCAO[d.role] || 'funcionário' };
@@ -124,6 +129,10 @@ export function noticia(s, tipo, d = {}) {
   else if (tipo === 'filhote') postar(s, 'filhote', 5, sub(pk(s, T.filhote), D), { peso: 1.5, sp: d.sp, kid: true });
   else if (tipo === 'chegou' && r(s) < 0.7) postar(s, 'chegou', 5, sub(pk(s, T.chegou), D), { sp: d.sp });
   else if (tipo === 'obra' && d.hab && r(s) < 0.6) postar(s, 'obra', 4, sub(pk(s, T.obra), D));
+  // 1.8.7
+  else if (tipo === 'especie') postar(s, 'especie', 5, sub(pk(s, T.especie), D), { sp: d.sp, kid: true });
+  else if (tipo === 'reforma' && r(s) < 0.7) postar(s, 'reforma', 5, sub(pk(s, T.reforma), predioD(d.nome)));
+  else if (tipo === 'pesquisa' && r(s) < 0.5) postar(s, 'pesquisa', 5, sub(pk(s, T.pesquisa), { pesquisa: (d.nome || '').toLowerCase() }));
 }
 
 // ---------- experiências dos visitantes (contadas durante o dia) ----------
@@ -135,7 +144,7 @@ export function viuCena(s, cena, sp, recinto, mult = 1) {
 }
 // conversa de visitante com funcionário (elogio ou reclamação): conta no dia e às vezes vira post
 export function papo(s, st, tipo, ok, tema = 'sujeira') {
-  const S = prepSocial(s), D = { nome: st.name.split(' ')[0], Nome: st.name.split(' ')[0], funcao: FUNCAO[st.role] || 'funcionário', daTema: { fila: 'da fila', sujeira: 'da sujeira', banheiro: 'do banheiro', lanche: 'da falta de lanche', preco: 'do preço', animais: 'do animal escondido' }[tema] || 'da visita' };
+  const S = prepSocial(s), D = { nome: st.name.split(' ')[0], Nome: st.name.split(' ')[0], funcao: FUNCAO[st.role] || 'funcionário', daTema: { fila: 'da fila', sujeira: 'da sujeira', banheiro: 'do banheiro', lanche: 'da falta de lanche', preco: 'do preço', animais: 'do animal escondido', velho: 'do prédio velho' }[tema] || 'da visita' };
   const pode = (S.dia.pPapo || 0) < 2; // no máximo 2 posts de conversa por dia
   if (tipo === 'elogio') { S.dia.elogios++; if (pode && r(s) < 0.3) { S.dia.pPapo = (S.dia.pPapo || 0) + 1; postar(s, 'equipe', 5, sub(pk(s, T.elogio), D), { staff: st.id }); } }
   else { S.dia.recl++; if (pode && r(s) < 0.25) { S.dia.pPapo = (S.dia.pPapo || 0) + 1; postar(s, 'equipe', ok ? 4 : 2, sub(pk(s, ok ? T.reclAtendida : T.reclNao), D), { staff: st.id }); } }
@@ -143,8 +152,11 @@ export function papo(s, st, tipo, ok, tema = 'sujeira') {
 
 // ---------- rotina: 3 a 6 posts por dia de jogo ----------
 const litterN = s => { let n = 0; for (const k in s.litter || {}) n += s.litter[k]; return n; };
-const F = (s, t) => { const C = content(s); return s.facilities.filter(f => papel(C, f.type) === t); };
+const F = (s, t) => { const C = content(s); return s.facilities.filter(f => papel(C, f.type) === t && !f.reforma); };
 // fila: visitantes que desistiram/esperaram muito hoje + pressão estimada (gente demais para as lanchonetes e banheiros)
+// "a lanchonete" / "o banheiro": artigo e concordância do nome do prédio
+export function predioD(nome = 'Lanchonete') { const n = nome.toLowerCase(), f = /[ae]$/.test(n.split(' ')[0]); return { OP: (f ? 'A ' : 'O ') + n, naP: (f ? 'na ' : 'no ') + n, velhinho: f ? 'velhinha' : 'velhinho', reformado: f ? 'reformada' : 'reformado', lindo: f ? 'linda' : 'lindo', novinho: f ? 'novinha' : 'novinho' }; }
+const velhos = s => { const C = content(s); return s.facilities.filter(f => f.cond != null && f.cond < 0.5 && !f.reforma && ['lanchonete', 'banheiro', 'loja'].includes(papel(C, f.type))).sort((a, b) => a.cond - b.cond); };
 export function pressaoFila(s) {
   const L = F(s, 'lanchonete').length, W = F(s, 'banheiro').length, gente = s.stats?.visitorsIn || 0;
   if (!gente) return 0;
@@ -163,6 +175,7 @@ function escolherTema(s) {
     ['preco', s.ticket > valor * 1.3 ? 1.2 + (s.ticket / valor - 1.3) * 2 : s.ticket < valor * 0.7 ? 0.7 : 0],
     ['lanche', L.length ? 0.5 : st.visitantesHoje > 5 ? 1.1 : 0],
     ['banheiro', !W.length && st.visitantesHoje > 5 ? 1.1 : Wsujo ? 0.9 : 0],
+    ['velho', velhos(s).length ? 0.5 + 0.5 * velhos(s).length : 0], // 1.8.7: prédio de visitante desgastado
     ['passeio', 1],
   ];
   let tot = 0; for (const o of opts) tot += o[1]; let x = r(s) * tot;
@@ -177,6 +190,7 @@ export function postRotina(s) {
     return postar(s, 'animais', e, sub(pk(s, e >= 4 ? T.animaisBom : e === 3 ? T.animaisMeio : T.animaisRuim), D), { sp: e >= 4 && r(s) < 0.5 ? a.sp : null });
   }
   if (tema === 'fila') return postar(s, 'fila', 2, pk(s, T.fila));
+  if (tema === 'velho') { const f = velhos(s)[0]; if (!f) return null; return postar(s, 'velho', f.cond < 0.25 ? 1 : 2, sub(pk(s, T.velho), predioD(content(s).facilities[f.type]?.nome))); }
   if (tema === 'sujeira') {
     const h = s.habitats.filter(h => (h.clean ?? 1) < 0.4)[0] || pk(s, s.habitats.length ? s.habitats : [{ name: 'parque' }]), a = h.id && s.animals.find(a => a.hab === h.id);
     return postar(s, 'sujeira', litterN(s) > 30 ? 1 : 2, sub(pk(s, a ? T.sujeira : T.sujeira.slice(0, 2)), { ...espD(s, a?.sp), recinto: h.name }));
@@ -210,8 +224,8 @@ export function socialDia(s) {
 }
 const pior = d => { let k = null, m = 0; for (const [t, v] of Object.entries(d.temas)) if (v.neg > m) { m = v.neg; k = t; } return k; };
 const melhor = d => { let k = null, m = 0; for (const [t, v] of Object.entries(d.temas)) if (v.pos > m) { m = v.pos; k = t; } return k; };
-const TEMA_NOME = { animais: 'os animais', fila: 'as filas', sujeira: 'a sujeira', preco: 'o preço do ingresso', lanche: 'a falta de lanche', banheiro: 'os banheiros', passeio: 'o passeio', equipe: 'a equipe', fuga: 'a fuga', ataque: 'o susto no recinto' };
-const DICA = { fila: 'Mais uma lanchonete ou um banheiro perto da entrada ajudam a acabar com as filas.', sujeira: 'Lixeiras pelo caminho e mais faxineiros deixam o parque limpinho.', preco: 'Um ingresso mais em conta traz mais gente e notas melhores.', lanche: 'Uma lanchonete com mesas deixa a visita mais gostosa.', banheiro: 'Banheiro limpo (e o familiar, para quem vem com criança) evita reclamação.', animais: 'Animal bem alimentado e recinto limpo deixam todo mundo feliz.', fuga: 'Cerca em dia e seguranças atentos evitam fugas.', ataque: 'Recolher os perigosos nas tocas antes de entrar evita sustos.' };
+const TEMA_NOME = { velho: 'os prédios velhos', animais: 'os animais', fila: 'as filas', sujeira: 'a sujeira', preco: 'o preço do ingresso', lanche: 'a falta de lanche', banheiro: 'os banheiros', passeio: 'o passeio', equipe: 'a equipe', fuga: 'a fuga', ataque: 'o susto no recinto' };
+const DICA = { velho: 'Toque no prédio desgastado e use Reformar: fica novinho em poucos minutos.', fila: 'Mais uma lanchonete ou um banheiro perto da entrada ajudam a acabar com as filas.', sujeira: 'Lixeiras pelo caminho e mais faxineiros deixam o parque limpinho.', preco: 'Um ingresso mais em conta traz mais gente e notas melhores.', lanche: 'Uma lanchonete com mesas deixa a visita mais gostosa.', banheiro: 'Banheiro limpo (e o familiar, para quem vem com criança) evita reclamação.', animais: 'Animal bem alimentado e recinto limpo deixam todo mundo feliz.', fuga: 'Cerca em dia e seguranças atentos evitam fugas.', ataque: 'Recolher os perigosos nas tocas antes de entrar evita sustos.' };
 function edicao(s, d, nota, dia, C) {
   const ev = [...d.eventos].sort((a, b) => b.pri - a.pri || b.t - a.t), sp = x => (x.sp ? nomeEsp(C, x.sp) : 'animal'), dos = x => espD(s, x.sp).dosEsp;
   const mat = x => {
@@ -227,6 +241,11 @@ function edicao(s, d, nota, dia, C) {
       case 'promocao': return { tit: `${x.nome} agora é ${x.nivel}`, txt: `Promoção na equipe (${FUNCAO[x.role] || 'funcionário'}): serviço mais rápido!`, ic: 'star', staff: x.staff };
       case 'contratacao': return { tit: `${x.nome} chega à equipe`, txt: `Entra como ${FUNCAO[x.role] || 'funcionário'}. Boas-vindas!`, ic: 'team', staff: x.staff };
       case 'demissao': return { tit: `${x.nome} deixa a equipe`, txt: x.motivo || 'O zoo agradece pelo trabalho.', ic: 'team' };
+      case 'especie': return { tit: `Zoo recebe licença para ${espD(s, x.sp).osEsp}`, txt: 'A nova espécie já pode ganhar um recinto. A criançada está ansiosa!', sp: x.sp, ic: 'cadeado' };
+      case 'pesquisa': return { tit: `Pesquisa do zoo: ${x.nome}`, txt: x.desc || 'A ciência ajuda a cuidar melhor dos animais.', ic: 'lupa' };
+      case 'reforma': { const D = predioD(x.nome); return { tit: `${x.nome} ${D.reformado}`, txt: `Ficou ${D.novinho} e os visitantes aprovaram.`, ic: 'chave' }; }
+      case 'fechamento': return { tit: `Mês ${x.mes} fechado ${x.saldo >= 0 ? 'no azul' : 'no vermelho'}`, txt: `Saldo de R$ ${Math.abs(x.saldo).toLocaleString('pt-BR')}${x.saldo < 0 ? ' negativo' : ''}. Impostos pagos: R$ ${(x.impostos || 0).toLocaleString('pt-BR')}.`, ic: 'coin' };
+      case 'reajuste': return { tit: `Equipe ganha reajuste de ${x.pct}%`, txt: 'Os salários sobem uma vez por ano.', ic: 'pessoa' };
       default: return null;
     }
   };

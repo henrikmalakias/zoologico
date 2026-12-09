@@ -68,6 +68,7 @@ urso_polar: { nome:'Urso-polar', custo:22000, bioma:'artico', dieta:'Carnívoro'
   pele:0,                                     // rugas da pele no Ultra (0 = nada; elefante 0.3)
 },
 ```
+- `libera` (opcional, desde a 1.8.7): `{ est, pesq, cons, lic }` — a espécie começa trancada e abre com estrelas de reputação (`est`), pontos de pesquisa gastos (`pesq`), pontos de conservação acumulados (`cons`) e licença paga uma vez (`lic`, em R$). Todos opcionais. Sem `libera`, a espécie da DLC já vem liberada. Pontos de conservação por dia saem do `status` da Zoopédia da espécie (Lista Vermelha); sem status, use o campo opcional `conservacao` (pontos por animal bem cuidado por dia, 0 a 0,5).
 - Escalas: `espaco` em blocos (1 bloco = 2 x 2 m) por animal; `apelo` 1–10; `forca` 1–10; idades em dias de jogo (1 dia = 1 hora real).
 - Equilíbrio: custo e apelo coerentes com o base (o rinoceronte custa 18000 com apelo 10; o flamingo 1200 com apelo 6).
 - `bioma` precisa existir (base ou a própria DLC).
@@ -75,6 +76,7 @@ urso_polar: { nome:'Urso-polar', custo:22000, bioma:'artico', dieta:'Carnívoro'
 **facilities** `{ nome, w, h, custo, cor, manut, venda?, custoVenda?, parecido, comportamento, obraMin? }`
 - `obraMin` (opcional, desde a 1.8.3): minutos reais de obra. Sem ele a duração sai do custo (3 a 12 min; abaixo de R$ 1.000 fica instantâneo). Recintos, tocas e ampliações calculam a duração sozinhos (pelo tamanho), sem campo novo.
 - `vagas` e `atende` (opcionais, desde a 1.8.6, para `comida`, `compras` e `banheiro`): quantos visitantes são atendidos ao mesmo tempo e quantos minutos de jogo leva cada atendimento. Sem eles valem os do base (lanchonete 3 e 6 min, banheiro 4 e 3 min, loja 4 e 5 min). Com mais gente que isso, forma-se fila na porta. Nada mais muda para as DLCs: rede social, jornal, emojis e o jeito dos animais funcionam sozinhos com qualquer espécie e instalação.
+- `desgaste` (opcional, desde a 1.8.7): `0` = o prédio não envelhece; `1` = envelhece como os do base. Sem ele, envelhece se custar R$ 1.000 ou mais. Prédio velho incomoda os visitantes e pode ser reformado (30% do preço, obra curta); nada mais a fazer na DLC.
 - `parecido`: id de instalação do base cujo desenho será reaproveitado (`lanchonete`, `banheiro`, `loja`, `mesas`, `playground`, `placa`, `centro`, `clinica`).
 - `comportamento`: `comida` (como lanchonete, usa `venda`/`custoVenda` dela) | `compras` (como loja) | `banheiro` | `lazer` (como playground) | `mesas` | `descanso` (como banco) | `clinica` (desde a 1.7.2c: interna os casos graves; use `vagas`, padrão 2). Sem `comportamento` = só decoração.
 

@@ -9,6 +9,8 @@ import { h, COR, COR_FUNCAO, placa, topoModal, fita, secao, corBarra, tile, tile
 import { money, fmtClock, clamp, hourOf } from '../sim/util.js';
 import { worldToTile, tileToWorld, idx, inMap, AREAS, TILE } from '../sim/grid.js';
 import { stars, hire, fireById, expandArea, METAS, VAGAS, SPEEDS, H2, MES, fixedDaily } from '../sim/core.js';
+import * as PG from '../sim/progresso.js';
+import * as GA from '../sim/gastos.js';
 import { checkToca, placeToca, checkExpand, expandHabitat, checkShrink, shrinkHabitat, movableAt, moveObject, checkHabitat, placeHabitat, paintTerrain, placePlant, checkFacility, placeFacility, buyAnimal, sellAnimal, demolish, setTicket, setSalary, renameHabitat, habitatCost, sculpt, SCULPT_COST } from '../sim/build.js';
 import { heightAt } from '../sim/grid.js';
 import { distributeFurniture, levelSpacing } from '../sim/furn.js';
@@ -182,7 +184,7 @@ export class UI {
     this.speedBtns.forEach((b, i) => b.classList.toggle('on', !this.g.live && s.clock.speed === i));
     const nc = s.candidates.length, np = pedidos(s).length; this.badge(this.el.bEq, np ? 'p' + np : nc);
     this.badge(this.el.bMenu, this.g.updateInfo?.available ? '!' : 0);
-    this.badge(this.el.bMetas, 0);
+    this.badge(this.el.bMetas, this._metasBadge(s));
     this.badge(this.el.bSocial, Math.min(99, novosPosts(s) + (jornalNovo(s) ? 1 : 0)));
     if (this.g.controls) this.el.needle.style.transform = `rotate(${this.g.controls.cam.yaw}rad)`;
     // botões da câmera logo abaixo dos botões de velocidade (que quebram em várias linhas no celular)
@@ -259,8 +261,9 @@ export class UI {
       if (mode === 'rapido') {
         const sps = Object.entries(C.species).filter(([, a]) => !a.inativo && C.biomes[a.bioma]);
         if (!C.species[o.qsp]) o.qsp = sps[0]?.[0];
-        body = [modes, h('div', { class: 'items row1' }, ...sps.map(([k, a]) => { const N = necessidade(s, k); return item(o.qsp === k, a.nome.split('-')[0], `${N.min} ${N.min === 1 ? 'animal' : 'animais'}${a.tracos?.perigoso ? ' · perigoso' : ''}`, () => { o.qsp = k; this.quick = null; this.hideConfirm(); this.g.world.hidePreview(); this.renderDrawer(); }, mini(s, k, 34)); }))];
-        hint = `Escolha o animal e toque no mapa. O jogo monta o recinto inteiro (cerca, plantas, toca${C.species[o.qsp]?.agua ? ', lago' : ''} e caminho em volta), já com os animais e espaço para mais.`;
+        body = [modes, h('div', { class: 'items row1' }, ...sps.map(([k, a]) => { const N = necessidade(s, k), lk = !PG.liberada(s, k); return item(o.qsp === k, a.nome.split('-')[0], lk ? (PG.prontaParaLiberar(s, k) ? 'pronto para liberar!' : 'trancado') : `${N.min} ${N.min === 1 ? 'animal' : 'animais'}${a.tracos?.perigoso ? ' · perigoso' : ''}`, () => { o.qsp = k; this.quick = null; this.hideConfirm(); this.g.world.hidePreview(); this.renderDrawer(); }, this.retLock(k, 34)); }))];
+        if (!PG.liberada(s, o.qsp)) body.push(this.lockBox(o.qsp));
+        hint = !PG.liberada(s, o.qsp) ? `${C.species[o.qsp].nome} ainda está trancado. Libere em Metas > Espécies e depois toque no mapa para construir.` : `Escolha o animal e toque no mapa. O jogo monta o recinto inteiro (cerca, plantas, toca${C.species[o.qsp]?.agua ? ', lago' : ''} e caminho em volta), já com os animais e espaço para mais.`;
       } else {
       body = mode !== 'novo' ? [modes] : [modes, h('div', { class: 'items' }, ...Object.entries(C.biomes).filter(([, b]) => !b.inativo).map(([k, b]) => item(o.biome === k, b.nome, 'Bioma', set('biome', k))),
         ...Object.entries(C.fences).filter(([, f]) => !f.inativo).map(([k, f]) => item(o.fence === k, f.nome, `R$ ${f.custo}/bloco · alt ${f.altura} m · res ${f.resistencia}`, set('fence', k))))];
@@ -282,7 +285,8 @@ export class UI {
     else if (this.cat === 'terreno') { body = [h('div', { class: 'items' }, ...Object.entries(C.terrains).filter(([, t]) => !t.caminho).map(([k, t]) => item(o.terrain === k, t.nome, `R$ ${t.custo}/bloco`, set('terrain', k))))]; hint = 'Arraste para pintar o terreno. Dentro dos habitats, siga o terreno do bioma.'; }
     else if (this.cat === 'planta') { body = [h('div', { class: 'items' }, ...Object.entries(C.plants).map(([k, p]) => item(o.plant === k, p.nome, `${C.biomes[p.bioma].nome} · R$ ${p.custo}${p.alta ? ' · alta' : ''}`, set('plant', k))))]; hint = 'Toque ou arraste para plantar. Cada espécie precisa de plantas do seu bioma.'; }
     else if (this.cat === 'inst') { body = [h('div', { class: 'items' }, ...Object.entries(C.facilities).filter(([, d]) => !d.fixo).map(([k, d]) => item(o.fac === k, d.nome, `R$ ${d.custo.toLocaleString('pt-BR')} · ${d.w}x${d.h}`, set('fac', k))))]; hint = (C.facilities[o.fac]?.zona === 'lote' ? 'Toque nos lotes do outro lado da rua da frente (abaixo do portão).' : 'Toque no mapa para posicionar. Precisa ficar ao lado de um caminho (exceto o centro de cuidados); a entrada vira sozinha para o caminho. A área de mesas precisa ficar perto de uma lanchonete.') + (C.facilities[o.fac]?.desc ? ' ' + C.facilities[o.fac].desc : ''); }
-    else if (this.cat === 'animal') { body = [h('div', { class: 'items' }, ...Object.entries(C.species).map(([k, a]) => item(o.sp === k, a.nome, `R$ ${a.custo.toLocaleString('pt-BR')} · ${C.biomes[a.bioma].nome}`, set('sp', k), mini(s, k, 30))))];
+    else if (this.cat === 'animal') { body = [h('div', { class: 'items' }, ...Object.entries(C.species).map(([k, a]) => item(o.sp === k, a.nome, PG.liberada(s, k) ? `R$ ${a.custo.toLocaleString('pt-BR')} · ${C.biomes[a.bioma].nome}` : 'trancado', set('sp', k), this.retLock(k, 30))))];
+      if (!PG.liberada(s, o.sp)) body.push(this.lockBox(o.sp));
       body.push(bt('livro', `Ver ${C.species[o.sp].nome} na Zoopédia`, () => this.openZoopedia(o.sp), 'sec sm', false, { style: 'margin-top:6px' }));
       const S = C.species[o.sp]; hint = `Toque dentro de um habitat para comprar. ${S.nome}: ${S.dieta}, grupo de ${S.social.min} a ${S.social.max}, ${S.espaco} blocos por animal, barreira mín. ${S.barreira.altura} m / res. ${S.barreira.resistencia}${S.agua ? `, ${S.agua} blocos de água` : ''}.`; }
     else if (this.cat === 'demolir') {
@@ -539,15 +543,17 @@ export class UI {
         : vazio('equipe', 'Ninguém para isso', `Contrate um ${nomes} em Equipe > Currículos.`)));
   }
   showMonth(r) {
-    if (!r) return; const L = { comida: ['comida', 'Comida e remédios'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], manutencao: ['chave', 'Consertos'], salarios: ['pessoa', 'Salários'], treinamento: ['capelo', 'Cursos e entrevistas'] };
+    if (!r) return; const L = { comida: ['comida', 'Comida e remédios'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], manutencao: ['chave', 'Consertos'], salarios: ['pessoa', 'Salários'], treinamento: ['capelo', 'Cursos e entrevistas'], reformas: ['martelo', 'Reformas'], licencas: ['cadeado', 'Licenças de espécies'] };
+    const FIX = ['salarios', 'parque', 'encargos', 'impostos'];
     const linha = (ic, txt, val, cls) => h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon(ic, 20), txt), h('b', { class: cls }, val));
     this.showModal(() => h('div', {}, topoModal(`Fechamento do mês ${r.mes}`, 'grafico', 'gerencia'),
       tiles([tile('entra', '+' + money(r.receitas), 'receitas'), tile('sai', money(r.receitas - r.saldo), 'gastos'), tile(r.saldo >= 0 ? 'coin' : 'warn', money(r.saldo), 'saldo do mês')]),
       fig('', h('b', {}, icon('entra', 20), 'Receitas'), h('div', { class: 'muted' }, 'Ingressos, lanches, loja, estacionamento e metas'), h('div', { class: 'row' }, 'Total', h('b', { class: 'pos' }, '+' + money(r.receitas)))),
-      fig('', h('b', {}, icon('sai', 20), 'Gastos'), ...Object.entries(r.cat).filter(([k, v]) => v > 0 && k !== 'salarios' && !(k === 'manutencao' && v === r.manutencao)).map(([k, v]) => linha(L[k]?.[0] || 'coin', L[k]?.[1] || k, '−' + money(v), 'neg')),
-        linha('pessoa', 'Salários do mês', '−' + money(r.salarios), 'neg'), linha('chave', 'Manutenção das instalações', '−' + money(r.manutencao), 'neg')),
+      fig('', h('b', {}, icon('sai', 20), 'Gastos'), ...Object.entries(r.cat).filter(([k, v]) => v > 0 && !FIX.includes(k) && !(r.impostos == null && k === 'manutencao' && v === r.manutencao)).map(([k, v]) => linha(L[k]?.[0] || 'coin', L[k]?.[1] || k, '−' + money(v), 'neg')),
+        linha('pessoa', 'Salários do mês', '−' + money(r.salarios), 'neg'), r.encargos != null ? linha('pessoa', 'Encargos (INSS, FGTS, férias, 13º)', '−' + money(r.encargos), 'neg') : null, linha('chave', 'Manutenção dos prédios', '−' + money(r.manutencao), 'neg'),
+        r.parque != null ? linha('arvore', 'Manutenção do parque', '−' + money(r.parque), 'neg') : null, r.impostos != null ? linha('calculadora', `Impostos (${Math.round((r.tributavel ? r.impostos / r.tributavel : 0) * 100)}% da receita)`, '−' + money(r.impostos), 'neg') : null),
       h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('people', 20), 'Visitantes no mês'), h('b', {}, r.visitantes)), h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('coin', 20), 'Caixa após o fechamento'), h('b', {}, money(r.caixa))),
-      dica('calendario', 'Previsão do próximo mês', h('div', { class: 'row' }, 'Receitas', h('span', {}, money(r.previsao.receitas))), h('div', { class: 'row' }, 'Consumo (comida, remédios, consertos)', h('span', {}, money(r.previsao.consumo))), h('div', { class: 'row' }, 'Salários e manutenção', h('span', {}, money(r.previsao.fixos))),
+      dica('calendario', 'Previsão do próximo mês', h('div', { class: 'row' }, 'Receitas', h('span', {}, money(r.previsao.receitas))), h('div', { class: 'row' }, 'Consumo (comida, remédios, consertos)', h('span', {}, money(r.previsao.consumo))), h('div', { class: 'row' }, r.impostos != null ? 'Salários, encargos, manutenção e impostos' : 'Salários e manutenção', h('span', {}, money(r.previsao.fixos))),
         h('div', { class: 'row' }, h('b', {}, 'Saldo previsto'), h('b', { class: r.previsao.saldo >= 0 ? 'pos' : 'neg' }, money(r.previsao.saldo)))),
       h('button', { class: 'btn', style: 'margin-top:10px;width:100%', onclick: () => this.closeModal() }, 'Continuar')));
   }
@@ -666,7 +672,8 @@ export class UI {
         f.type === 'estacionamento' ? tiles([tile('carro', String(vagasTotal(s)), 'vagas'), tile('coin', 'R$ ' + D.cobra, 'por carro'), tile('entra', money(s.stats.today.inc.estacionamento || 0), 'hoje')]) : null,
         cli ? fig('', h('div', { class: 'top' }, h('b', {}, icon('clinica', 20), 'Internados'), h('span', { class: 'muted' }, `${cli.length} de ${capClinica(s, f)} vagas`)),
           ...(cli.length ? cli.map(a => { const r = Math.max(0, a.intAte - s.clock.min); return h('div', { class: 'lrow', onclick: () => this.select('animal', a.id) }, mini(s, a.sp, 34), h('div', { class: 'nm' }, a.name, h('small', {}, `${C.species[a.sp]?.nome || '?'} · saúde ${pct(a.health)} · alta em ${Math.floor(r / 1440) ? Math.floor(r / 1440) + ' d ' : ''}${Math.floor((r % 1440) / 60)} h`))); }) : [h('div', { class: 'muted' }, 'Nenhum animal internado.')])) : null,
-        f.type === 'entrada' ? dica('ingresso', `Ingresso: ${money(s.ticket)}`, h('div', { class: 'muted' }, 'Ajuste em Gerência > Finanças.')) : h('div', { class: 'muted conf-ic', style: 'margin-top:6px' }, icon('chave', 16), `Manutenção: R$ ${D.manut}/dia`)];
+        this.condCard(f),
+        f.type === 'entrada' ? dica('ingresso', `Ingresso: ${money(s.ticket)}`, h('div', { class: 'muted' }, 'Ajuste em Gerência > Finanças.')) : h('div', { class: 'muted conf-ic', style: 'margin-top:6px' }, icon('chave', 16), `Manutenção: R$ ${D.manut || 0}/dia`)];
     }
     else if (kind === 'obra') {
       const o = OB.obraById(s, id); if (!o) return this.closeSheet();
@@ -680,8 +687,8 @@ export class UI {
   // 1.8.3: cartão da obra: barra de progresso, tempo que falta (minutos reais) e Terminar agora
   obraCard(o) {
     const s = this.s, now = Date.now(), pr = OB.progresso(o, now), falta = OB.faltaMs(o, now), preco = OB.precoTerminar(s, o, now);
-    const TIT = { hab: 'Recinto em obra', ampliar: `Ampliação em obra (+${o.cells?.length || 0} blocos)`, toca: 'Toca nova em obra', fac: 'Prédio em obra', lago: 'Lago em obra', aterro: `Terraplanagem (${o.cells?.length || 0} blocos)` };
-    const ETAPA = o.tipo === 'aterro' ? ['Escoando a água', 'Aterrando', 'Nivelando', 'Acabamento'] : o.tipo === 'lago' ? ['Marcação', 'Escavação', 'Fundo do lago', 'Enchendo'] : ['Fundação', 'Estrutura', 'Paredes e cerca', 'Acabamento'];
+    const TIT = { hab: 'Recinto em obra', ampliar: `Ampliação em obra (+${o.cells?.length || 0} blocos)`, toca: 'Toca nova em obra', fac: 'Prédio em obra', reforma: 'Reforma em andamento', lago: 'Lago em obra', aterro: `Terraplanagem (${o.cells?.length || 0} blocos)` };
+    const ETAPA = o.tipo === 'reforma' ? ['Tirando o velho', 'Consertos', 'Pintura', 'Limpeza final'] : o.tipo === 'aterro' ? ['Escoando a água', 'Aterrando', 'Nivelando', 'Acabamento'] : o.tipo === 'lago' ? ['Marcação', 'Escavação', 'Fundo do lago', 'Enchendo'] : ['Fundação', 'Estrutura', 'Paredes e cerca', 'Acabamento'];
     return fig('obra', h('div', { class: 'top' }, h('b', {}, icon('obra', 20), TIT[o.tipo] || 'Obra'), pill('relogio', `faltam ${OB.textoFalta(falta)}`)),
       barraIc('obra', ETAPA[OB.etapa(o, now) - 1], pr, '#f2b51c'),
       h('div', { style: 'margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
@@ -841,15 +848,17 @@ export class UI {
         tiles([tile('people', String(s.stats.visitantesHoje), 'visitantes hoje'), tile('bemestar', pct(s.stats.sat), 'satisfação', s.stats.sat, corBarra(s.stats.sat)), tile('celular', String(notaHoje(s)).replace('.', ','), 'nota online', notaHoje(s) / 5, corBarra(notaHoje(s) / 5)), tile('pata', String(s.animals.length), 'animais'), tile('team', String(s.staff.length), 'funcionários'), tile('escudo', String(s.managers.length), 'subgerentes'), tile('cercaC', String(s.habitats.length), 'recintos')]),
         secao('jornal', 'Acontecimentos recentes'), ...(s.log.length ? s.log.slice(-14).reverse().map(logRow) : [vazio('caderno', 'Nada por aqui ainda', 'Os acontecimentos do parque aparecem nesta lista.')])];
     } else if (tab === 'fin') {
-      const t = s.stats.today, L = { ingressos: ['ingresso', 'Ingressos'], lanches: ['lanche', 'Lanchonetes'], loja: ['loja', 'Loja'], estacionamento: ['carro', 'Estacionamento'], metas: ['trophy', 'Metas e vendas'], salarios: ['pessoa', 'Salários'], comida: ['comida', 'Comida e remédios'], manutencao: ['chave', 'Manutenção'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], treinamento: ['capelo', 'Cursos e entrevistas'] };
+      const t = s.stats.today, L = { ingressos: ['ingresso', 'Ingressos'], lanches: ['lanche', 'Lanchonetes'], loja: ['loja', 'Loja'], estacionamento: ['carro', 'Estacionamento'], metas: ['trophy', 'Metas e vendas'], salarios: ['pessoa', 'Salários'], comida: ['comida', 'Comida e remédios'], manutencao: ['chave', 'Manutenção'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], treinamento: ['capelo', 'Cursos e entrevistas'], parque: ['arvore', 'Manutenção do parque'], encargos: ['pessoa', 'Encargos'], impostos: ['calculadora', 'Impostos'], reformas: ['martelo', 'Reformas'], licencas: ['cadeado', 'Licenças de espécies'] };
       const inc = Object.values(t.inc).reduce((a, b) => a + b, 0), exp = Object.values(t.exp).reduce((a, b) => a + b, 0);
       const P = s.fin?.pendente || { salarios: 0, manutencao: 0 }, dm = (s.clock.day % MES) + 1, mes = Math.floor(s.clock.day / MES) + 1;
       const linha = (k, v, sinal) => h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon(L[k]?.[0] || 'coin', 20), L[k]?.[1] || k), h('b', { class: sinal > 0 ? 'pos' : 'neg' }, (sinal > 0 ? '+' : '−') + money(v)));
       body = [tiles([tile('entra', '+' + money(inc), 'entrou hoje'), tile('sai', '−' + money(exp), 'saiu hoje'), tile(inc - exp >= 0 ? 'coin' : 'warn', money(inc - exp), 'saldo do dia')]),
         fig('', h('div', { class: 'top' }, h('b', {}, icon('calendario', 20), `Mês ${mes} · dia ${dm} de ${MES}`), pill('relogio', `fecha em ${MES - dm + 1} dia(s)`)),
           h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('pessoa', 20), 'Salários no fechamento'), h('b', {}, money(P.salarios))), h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('chave', 20), 'Manutenção no fechamento'), h('b', {}, money(P.manutencao))),
-          h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('grafico', 20), 'Custo fixo por mês'), h('b', {}, money(fixedDaily(s) * MES))),
-          saibaMais(this, 'fin', 'Salários e manutenção são pagos no fim do mês.', 'Comida, remédios, consertos, construção e compras são debitados na hora em que acontecem.')),
+          h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('pessoa', 20), 'Encargos no fechamento'), h('b', {}, money(P.encargos || 0))), h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('arvore', 20), 'Manutenção do parque'), h('b', {}, money(P.parque || 0))),
+          (() => { const rec = GA.receitaTributavel([...(dm > 1 ? s.stats.history.slice(-(dm - 1)) : []), { det: s.stats.today }]); return h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('calculadora', 20), `Impostos até agora (${Math.round(GA.taxaEfetiva(s, rec) * 100)}%)`), h('b', {}, money(GA.impostoDe(s, rec)))); })(),
+          h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('grafico', 20), 'Custo fixo por mês (sem impostos)'), h('b', {}, money(fixedDaily(s) * MES))),
+          saibaMais(this, 'fin', 'Salários, encargos, manutenção e impostos são pagos no fim do mês.', `Encargos: ${Math.round(GA.GASTOS.encargos * 100)}% sobre os salários. Manutenção do parque: cresce com caminhos, recintos, plantas, tocas, bancos e animais (e com as áreas abertas). Impostos: ${Math.round(GA.GASTOS.imposto[0][1] * 100)}% da receita até R$ 100 mil no mês e ${Math.round(GA.GASTOS.imposto[1][1] * 100)}% do que passar disso (prêmios de metas não pagam). Salários sobem ${Math.round(GA.GASTOS.reajuste * 100)}% a cada 12 meses. Comida, remédios, consertos, reformas, construção e compras são debitados na hora.`)),
         fig('', h('b', {}, icon('ingresso', 20), 'Preço do ingresso: ' + money(s.ticket)),
           h('input', { type: 'range', min: 0, max: 100, step: 1, value: s.ticket, oninput: e => { setTicket(s, +e.target.value); e.target.previousSibling.lastChild.textContent = 'Preço do ingresso: ' + money(s.ticket); } }),
           h('div', { class: 'muted' }, `Chegam uns ${arrivalRate(s).toFixed(0)} visitantes por hora (parque aberto das 8h às 18h). Preço alto afasta visitantes.`)),
@@ -951,11 +960,68 @@ export class UI {
     }
     return h('div', {}, topoModal('Equipe', 'team', 'equipe'), bar, ...body.filter(Boolean));
   }
+  // 1.8.7: Metas com 3 abas — Metas (fixas + desafios sem fim), Espécies (trancadas e como liberar) e Pesquisa (projetos)
+  _metasBadge(s) {
+    const C = content(s), P = PG.prog(s);
+    const prontas = Object.keys(C.species).filter(sp => !C.species[sp].inativo && PG.prontaParaLiberar(s, sp)).length;
+    const proj = Object.entries(PG.PROJETOS).filter(([k, J]) => !P.proj[k] && P.pesq >= J.pesq).length;
+    return prontas + proj;
+  }
   mMetas() {
-    const s = this.s, done = METAS.filter(m => s.metas[m.id]).length;
-    return h('div', {}, topoModal('Metas', 'target', 'metas'), tiles([tile('trophy', `${done} de ${METAS.length}`, 'metas cumpridas', done / METAS.length, '#f2c14e')], 1),
-      h('div', { class: 'muted', style: 'text-align:center' }, 'Metas opcionais: jogue no seu ritmo. Cada uma dá um prêmio em dinheiro.'),
-      ...METAS.map(m => fig(s.metas[m.id] ? '' : '', h('div', { class: 'top' }, h('span', { style: 'display:flex;gap:8px;align-items:center;min-width:0' }, icon(s.metas[m.id] ? 'trophy' : 'target', 28), h('span', {}, h('b', {}, m.nome), h('div', { class: 'muted' }, m.desc))), h('span', { class: 'pill ' + (s.metas[m.id] ? 'bom' : 'sol') }, icon('coin', 14), money(m.premio))))));
+    const s = this.s, C = content(s), P = PG.prog(s), D = P.des;
+    const [tab, bar] = this.tabBar('metas', [['metas', 'Metas', 'target'], ['esp', 'Espécies', 'cadeado'], ['pesq', 'Pesquisa', 'lupa']]);
+    const dec = v => String(v).replace('.', ',');
+    const pts = h('div', {}, tiles([tile('lupa', String(Math.floor(P.pesq)), 'pesquisa'), tile('folha', String(Math.floor(P.consTotal)), 'conservação'), tile('nivel', String(D.nivel), 'nível do zoo')]),
+      h('div', { class: 'muted', style: 'text-align:center;margin:-2px 0 6px' }, `Por dia: +${dec(PG.pesquisaDia(s))} de pesquisa e +${dec(PG.conservacaoDia(s))} de conservação`));
+    let body = [];
+    if (tab === 'metas') {
+      const done = METAS.filter(m => s.metas[m.id]).length, fixas = done === METAS.length;
+      const card = m => fig('', h('div', { class: 'top' }, h('span', { style: 'display:flex;gap:8px;align-items:center;min-width:0' }, icon(s.metas[m.id] ? 'trophy' : 'target', 28), h('span', {}, h('b', {}, m.nome), h('div', { class: 'muted' }, m.desc))), h('span', { class: 'pill ' + (s.metas[m.id] ? 'bom' : 'sol') }, icon('coin', 14), money(m.premio))));
+      const des = g => fig('desafio', h('div', { class: 'top' }, h('span', { style: 'display:flex;gap:8px;align-items:center;min-width:0' }, icon(PG.DES_IC[g.tipo] || 'target', 28), h('span', {}, h('b', {}, g.nome), h('div', { class: 'muted' }, g.desc))),
+        h('span', { class: 'pills', style: 'flex-direction:column;align-items:flex-end' }, h('span', { class: 'pill sol' }, icon('coin', 14), money(g.din)), g.pesq ? h('span', { class: 'pill' }, icon('lupa', 14), '+' + g.pesq) : null, g.cons ? h('span', { class: 'pill bom' }, icon('folha', 14), '+' + g.cons) : null)));
+      const pend = METAS.filter(m => !s.metas[m.id]), feitas = METAS.filter(m => s.metas[m.id]);
+      body = [tiles([tile('trophy', `${done} de ${METAS.length}`, 'metas cumpridas', done / METAS.length, '#f2c14e'), tile('nivel', `Nível ${D.nivel}`, `${D.feitos} desafios`, (D.feitos % 3) / 3, '#7b5cd6')], 2),
+        fixas ? secao('nivel', 'Desafios do zoo', pill('star', `${3 - (D.feitos % 3)} para o nível ${D.nivel + 1}`, 'sol')) : null,
+        fixas ? (D.ativos.length ? h('div', {}, ...D.ativos.map(des)) : vazio('caderno', 'Desafios a caminho', 'Novos desafios chegam na próxima hora de jogo.')) : dica('nivel', 'Desafios sem fim', h('div', { class: 'muted' }, `Termine as ${METAS.length} metas para abrir os desafios do zoo: sempre 3 de cada vez, com dinheiro, pesquisa e conservação de prêmio. A cada 3, o zoo sobe de nível.`)),
+        pend.length ? secao('target', 'Metas para cumprir') : null, ...pend.map(card),
+        feitas.length ? secao('trophy', 'Metas cumpridas') : null, ...feitas.map(card)];
+    } else if (tab === 'esp') {
+      const sps = Object.entries(C.species).filter(([, S]) => !S.inativo);
+      const tranc = sps.filter(([k]) => !PG.liberada(s, k)), lib = sps.filter(([k]) => PG.liberada(s, k));
+      const cardT = ([k, S]) => { const L = PG.requisitos(s, k), ok = L.every(r => r.ok), req = PG.reqDe(s, k) || {};
+        return fig('esp' + (ok ? ' pronta' : ' tranc'), h('div', { class: 'top' }, h('span', { style: 'display:flex;gap:10px;align-items:center;min-width:0' }, h('span', { class: 'lockret' }, mini(s, k, 52), ok ? null : h('i', {}, icon('cadeado', 22))), h('span', {}, h('b', {}, S.nome), h('div', { class: 'muted' }, ZOOPEDIA[k]?.status || C.biomes[S.bioma]?.nome || ''))),
+          ok ? h('span', { class: 'pill bom' }, icon('ok', 14), 'pronto!') : h('span', { class: 'pill' }, icon('cadeado', 14), 'trancado')),
+          h('div', { class: 'reqs' }, ...L.map(r => h('div', { class: 'req' + (r.ok ? ' ok' : '') }, icon(r.ok ? 'ok' : r.ic, 18), h('span', {}, r.txt), h('small', {}, r.ok ? (r.k === 'lic' ? 'paga ao liberar' : r.gasta ? 'gasta ao liberar' : 'feito') : r.falta)))),
+          bt(ok ? 'cadeado' : 'relogio', ok ? (req.lic ? `Liberar · ${money(req.lic)}` : 'Liberar') : 'Ainda não dá', () => { const r = PG.liberar(s, k); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) { sound.cash(); } this.renderModal(); }, 'sm' + (ok ? '' : ' sec'), !ok, { style: 'margin-top:6px;width:100%' })); };
+      body = [pts, dica('lampada', 'Como liberar', h('div', { class: 'muted' }, 'Espécies novas abrem com estrelas de reputação, pontos de conservação (animais ameaçados bem cuidados e placas educativas), pontos de pesquisa (veterinários e a clínica) e uma licença paga. Pesquisa e licença são gastas; estrelas e conservação só precisam ser alcançadas.')),
+        tranc.length ? secao('cadeado', `Trancadas (${tranc.length})`) : vazio('animais', 'Todas liberadas!', 'O seu zoo já pode ter todas as espécies.'), ...tranc.map(cardT),
+        secao('ok', `Liberadas (${lib.length})`), h('div', { class: 'libgrid' }, ...lib.map(([k, S]) => h('div', { class: 'libsp' }, mini(s, k, 44), h('small', {}, S.nome.split('-')[0]))))];
+    } else {
+      const cardP = ([k, J]) => { const feito = !!P.proj[k], ok = !feito && P.pesq >= J.pesq;
+        return fig('proj' + (feito ? ' feito' : ''), h('div', { class: 'top' }, h('span', { style: 'display:flex;gap:8px;align-items:center;min-width:0' }, icon(J.ic, 30), h('span', {}, h('b', {}, J.nome), h('div', { class: 'muted' }, J.desc))),
+          feito ? h('span', { class: 'pill bom' }, icon('ok', 14), 'feito') : h('span', { class: 'pill' + (ok ? ' sol' : '') }, icon('lupa', 14), String(J.pesq))),
+          feito ? null : bt('lupa', ok ? `Pesquisar · ${J.pesq} pontos` : `Faltam ${Math.ceil(J.pesq - P.pesq)} pontos`, () => { const r = PG.pesquisar(s, k); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) sound.cash(); this.renderModal(); }, 'sm' + (ok ? '' : ' sec'), !ok, { style: 'margin-top:6px;width:100%' })); };
+      body = [pts, dica('lupa', 'De onde vem a pesquisa', h('div', { class: 'muted' }, 'Todo dia: 1 ponto, mais cada veterinário (mais experiente, mais pontos), a clínica, o centro de cuidados e cada espécie diferente no zoo. Os pontos servem para os projetos abaixo e para liberar espécies.')),
+        ...Object.entries(PG.PROJETOS).map(cardP)];
+    }
+    return h('div', {}, topoModal('Metas', 'target', 'metas'), bar, ...body.filter(Boolean));
+  }
+  // 1.8.7: retrato com cadeado (espécie trancada) e o quadrinho "como liberar" na gaveta de construção
+  retLock(sp, size) { const lk = !PG.liberada(this.s, sp); return h('span', { class: 'lockret' + (lk ? ' on' : '') }, mini(this.s, sp, size), lk ? h('i', {}, icon('cadeado', Math.round(size * 0.45))) : null); }
+  lockBox(sp) {
+    const s = this.s, S = content(s).species[sp], L = PG.requisitos(s, sp), ok = L.every(r => r.ok);
+    return h('div', { class: 'lockbox' }, h('b', {}, icon('cadeado', 18), `${S.nome}: ${ok ? 'pronto para liberar!' : 'como liberar'}`), h('div', { class: 'reqs' }, ...L.map(r => h('div', { class: 'req' + (r.ok ? ' ok' : '') }, icon(r.ok ? 'ok' : r.ic, 16), h('span', {}, r.txt), h('small', {}, r.ok ? 'ok' : r.falta)))),
+      bt('cadeado', ok ? 'Liberar agora' : 'Ver em Metas', () => { if (ok) { const r = PG.liberar(s, sp); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) sound.cash(); this.renderDrawer(); } else { this.toggleBuild(false); this.openModal('metas', 'esp'); } }, 'sm', false, { style: 'margin-top:4px' }));
+  }
+  // 1.8.7: conservação do prédio (envelhece) e Reformar
+  condCard(f) {
+    const s = this.s, C = content(s); if (!GA.envelhece(C, f)) return null;
+    const c = f.cond ?? 1, ob = f.reforma && OB.obraById(s, f.reforma);
+    if (ob) return this.obraCard(ob);
+    const est = GA.estadoDe({ cond: c }), custo = GA.custoReforma(s, f);
+    const TX = { bom: 'Em bom estado.', velho: 'Desgastado: os visitantes reparam e reclamam.', ruim: 'Muito velho: precisa de reforma!' };
+    return fig('', barraIc('martelo', 'Conservação', c, corBarra(c), pct(c)), h('div', { class: 'muted' }, TX[est] + ` Fica fechado durante a reforma (${minObra(GA.duracaoReforma(s, f))}).`),
+      bt('martelo', c >= 0.95 ? 'Novinho em folha' : `Reformar · ${money(custo)}`, () => { const r = GA.reformar(s, f.id, Date.now()); if (!r.ok) return this.toast(r.msg, 'ruim'); sound.cash(); this.toast('Reforma começou!', 'conquista'); this.renderSheet(); }, 'sm' + (est === 'bom' ? ' sec' : ''), c >= 0.95 || s.money < custo, { style: 'margin-top:6px;width:100%' }));
   }
   mMenu() {
     const s = this.s, g = this.g;
@@ -1016,7 +1082,7 @@ export class UI {
         ['relogio', 'Tempo: 1 dia de jogo = 1 hora real. A noite passa rápido. Avançar o relógio leva até a manhã (para sozinho em emergência). AO VIVO: ande pelo parque em tempo real.'], ['calendario', 'Salários e manutenção são pagos no fechamento do mês (a cada 30 dias). Comida, remédios e consertos são cobrados na hora.'],
         ['moon', 'Com o app fechado o parque continua em tempo real por até 72 h.'], ['montanha', 'Relevo: molde colinas e lagos fundos em Construir > Relevo. Ilhas com fosso e viveiros com tela estão em Construir > Habitat.'], ['caminhao', 'Para mudar um animal de recinto, toque nele e use Mover.'],
         ['map', 'Câmera: arraste um dedo para mover; pinça para aproximar; dois dedos girando para rodar; dois dedos arrastando para cima ou para baixo para inclinar; toque duplo para chegar perto. Os botões redondos fazem o mesmo, e a bússola volta para o norte.'],
-        ['reciclar', 'Errou uma construção? Use Desfazer no canto da tela (vale por 60 segundos).'], ['livro', 'Zoopédia (em Gerência): fatos reais sobre cada espécie e a lista dos seus animais. Toque num animal e use Nome para batizá-lo.']];
+        ['reciclar', 'Errou uma construção? Use Desfazer no canto da tela (vale por 60 segundos).'], ['livro', 'Zoopédia (em Gerência): fatos reais sobre cada espécie e a lista dos seus animais. Toque num animal e use Nome para batizá-lo.'], ['cadeado', 'Espécies novas: em Metas > Espécies aparece o que falta para liberar (estrelas, conservação, pesquisa e licença). Prédio velho? Toque nele e use Reformar.']];
       body = [fig('', h('b', {}, icon('ajuda', 20), 'Como jogar'), ...DIC.map(([ic, tx]) => h('div', { class: 'conf-ic', style: 'align-items:flex-start;margin:7px 0' }, icon(ic, 20), h('span', {}, tx)))),
         bt('capelo', 'Refazer tutorial', () => { this.tut.restart(); this.closeModal(); this.toast('Tutorial reiniciado.', 'bom'); }, '', false, { style: 'margin-top:8px' })]; }
     return h('div', {}, topoModal('Menu', 'gear', 'menu'), bar, ...body);

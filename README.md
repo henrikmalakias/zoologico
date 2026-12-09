@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.6
+# Projeto Zoológico — v1.8.7
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -175,3 +175,13 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - UI: `src/ui/social.js` (celular ZooPosts com Posts/Jornal/Nota e jornal de papel, também na aba Jornal da Gerência), `src/ui/emojis.js` (balões em DOM projetados na tela, só de perto e no AO VIVO, 6/10/16 por perfil, sem animação na Economia), botão Social na barra com contador, opção "Emojis dos personagens" em Configurações, jeito na ficha do animal. O modal escolhe a moldura pelo `dataset.mcls` do conteúdo; a lista do celular mantém a rolagem quando o painel é redesenhado.
 - Save: SCHEMA 13 (migração 12 → 13: rede social vazia com a nota pela satisfação atual e um jeito para cada animal). Contrato de DLC: só campos opcionais `vagas`/`atende` nas instalações.
 - Testes: `tests/v186.test.js`; navegador: `tests/v186_browser.py NOVO VELHO` (save da 1.8.5 aberto na 1.8.6, rede social, nota, jornal, filas, conversa, emojis de perto/longe/AO VIVO nos 3 perfis com e sem Economia, ficha com o jeito).
+
+
+## Gastos novos e progressão (1.8.7, parte A da 1.8.7)
+- Escolhas do usuário: gastos no nível médio; doença contagiosa, fuga, inspeção e visitante exigente entram no jogo base (parte B, 1.8.7b); espécies abrem por reputação, pesquisa, conservação e licença; trancar parte das 10 atuais e também criar espécies novas (parte C, 1.8.7c, com modelos 3D); casal + gestação + controle, doar, receber doação e resgates (parte B); rede social e jornal noticiam tudo; 3 partes publicadas uma por vez.
+- `src/sim/gastos.js`: manutenção do parque por caminho, bloco de recinto, planta, toca, mobiliário e animal (+20% por área aberta), encargos de 40% sobre os salários, impostos sobre a receita do mês (15% até R$ 100 mil, 22% acima; prêmios de metas não pagam), reajuste de 5% a cada 12 meses, conservação dos prédios (`f.cond`, perde 1/75 por dia; abaixo de 50% incomoda o visitante e vira reclamação) e reforma (30% do preço, obra `tipo: 'reforma'` com tapume e andaime, prédio fechado até terminar; com o app fechado o subgerente reforma o que estiver abaixo de 30%). Num zoo cuidado os gastos novos ficam em ~45–50% do lucro do mês.
+- `src/sim/progresso.js`: `s.prog` com pontos de pesquisa (moeda: veterinários, clínica, centro, espécies) e de conservação (marca acumulada: animais ameaçados bem cuidados pelo status da Zoopédia, placas educativas), espécies trancadas (`LIBERA`: leão, hipopótamo, elefante, rinoceronte e gorila; zoo novo começa com zebra, girafa, macaco, flamingo e tartaruga), 6 projetos de pesquisa (ração, vacinas, manutenção preventiva, programa educativo, energia solar, contador) e desafios sem fim depois das 16 metas fixas (3 de cada vez, a cada 3 o zoo sobe de nível). Não usa o sorteio do jogo.
+- `core.js`: SCHEMA 14, 4 metas fixas novas, fechamento do mês com os gastos novos; correção: o pagamento do fechamento anterior (que cai no 1º dia do mês) não conta mais como consumo do mês seguinte.
+- UI: Metas com abas Metas / Espécies / Pesquisa e contador no botão (espécie pronta para liberar ou projeto ao alcance), cadeado e "como liberar" na construção rápida e na compra de animais, conservação e botão Reformar na ficha do prédio, Finanças e fechamento com encargos, manutenção do parque e impostos, ícones novos (calculadora, martelo, nível).
+- Save: SCHEMA 14 (migração 13 → 14: prédios com 85%, espécies que o zoo já tem ou que estão a caminho ficam liberadas, pontos de boas-vindas pelo tempo de jogo). Contrato de DLC: campos opcionais `libera` na espécie e `desgaste` no prédio.
+- Testes: `tests/v187.test.js` (roda sem o modo de teste); os testes antigos rodam com `ZOO_LIBERA=1` (todas as espécies liberadas). Navegador: `tests/v187_browser.py NOVO VELHO` e capturas `tests/v187_shots.py URL PREFIXO`.

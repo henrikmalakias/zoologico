@@ -87,7 +87,7 @@ export class ObraView {
     // andaimes: torres junto do tapume (pelo lado de dentro), uma a cada 4 painéis; cada nível de todas as torres é uma
     // peça só (4 peças por obra, poucas chamadas de desenho), e aparece um nível a mais por etapa
     const tw = o.tipo === 'toca' ? 1 : 1.4, pos = [];
-    if (o.tipo === 'fac' || o.tipo === 'toca') pos.push([c0.x + 0.6, c0.z + 0.6], ...(o.tipo === 'fac' ? [[c0.x + r.w * TILE - 0.6, c0.z + r.h * TILE - 0.6]] : []));
+    if (o.tipo === 'fac' || o.tipo === 'toca' || o.tipo === 'reforma') pos.push([c0.x + 0.6, c0.z + 0.6], ...(o.tipo !== 'toca' ? [[c0.x + r.w * TILE - 0.6, c0.z + r.h * TILE - 0.6]] : []));
     else if (!baixa) { let k2 = 0; for (const i of cells) { const x = i % MAP, y = (i / MAP) | 0; for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (inMap(nx, ny) && cells.has(idx(nx, ny))) continue; if (k2++ % 4) continue; const c = xz(x, y); pos.push([c.x + TILE / 2 + dx * (TILE / 2 - tw / 2 - 0.1), c.z + TILE / 2 + dy * (TILE / 2 - tw / 2 - 0.1)]); } } }
     const torres = [[]];
     for (let L = 0; L < 4; L++) {
@@ -103,7 +103,7 @@ export class ObraView {
     }
     // guindaste (obras de 3 x 3 blocos ou mais)
     let crane = null;
-    if (o.tipo !== 'toca' && !baixa && r.w * r.h >= 9) {
+    if (o.tipo !== 'toca' && o.tipo !== 'reforma' && !baixa && r.w * r.h >= 9) {
       const px = c0.x + 1.0, pz = c0.z + r.h * TILE - 1.0, Ht = o.tipo === 'fac' ? 9 : 10.5, L = Math.min(12, Math.max(6, Math.max(r.w, r.h) * TILE * 0.55));
       crane = new THREE.Group(); crane.position.set(px, yAt(px, pz), pz);
       const torre = new THREE.Group(); add(k.box(0.5, Ht, 0.5), M.amar, 0, Ht / 2, 0, 0, torre); for (let y = 1; y < Ht; y += 1.5) add(k.box(0.56, 0.08, 0.56), M.preto, 0, y, 0, 0, torre); add(k.box(1.4, 0.3, 1.4), M.conc2, 0, 0.15, 0, 0, torre);
@@ -127,7 +127,7 @@ export class ObraView {
     // barra de progresso
     const cv = barCanvas(), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); bar.renderOrder = 10;
-    const bh = o.tipo === 'toca' || baixa ? 4.2 : o.tipo === 'fac' ? 6.4 : 7.5; bar.position.set(cx, yAt(cx, cz) + bh, cz); bar.scale.set(5.2, 1.46, 1); root.add(bar);
+    const bh = o.tipo === 'toca' || baixa ? 4.2 : (o.tipo === 'fac' || o.tipo === 'reforma') ? 6.4 : 7.5; bar.position.set(cx, yAt(cx, cz) + bh, cz); bar.scale.set(5.2, 1.46, 1); root.add(bar);
     this.g.add(root);
     return { root, st, estr, torres, crane, workers, bar, cv, tex, terra, c: { x: cx, z: cz }, r, last: '', key: this.keyOf(s, o) };
   }

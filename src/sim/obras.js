@@ -16,6 +16,7 @@ import { earn } from './staff.js';
 import { addFurnNear } from './furn.js';
 import { touch, ensureCells, cellXY, cellSet } from './habshape.js';
 import { cavar, aterrar } from './lagos.js';
+import { reformaPronta } from './gastos.js';
 
 const MIN = 60e3;
 export const OBRA = { habMin: 6, habMax: 60, blocosMin: 36, blocosMax: 400, tocaMin: 3, facMin: 3, facMax: 12, custoFacMin: 2000, custoFacMax: 15000, instantaneoAbaixo: 1000, precoMax: 0.6,
@@ -72,7 +73,7 @@ export function blocosDaObra(s, o) {
   if (o.tipo === 'hab') { const h = habById(s, o.hab); return h ? ensureCells(h) : []; }
   if (o.tipo === 'ampliar' || o.tipo === 'aterro' || o.tipo === 'lago') return o.cells || [];
   if (o.tipo === 'toca') { const t = o.toca; return [[t.tx, t.ty], [t.tx + 1, t.ty], [t.tx, t.ty + 1], [t.tx + 1, t.ty + 1]].filter(([x, y]) => inMap(x, y)).map(([x, y]) => idx(x, y)); }
-  if (o.tipo === 'fac') { const D = content(s).facilities[o.fac.type] || { w: 1, h: 1 }, out = []; for (let y = o.fac.ty; y < o.fac.ty + D.h; y++) for (let x = o.fac.tx; x < o.fac.tx + D.w; x++) if (inMap(x, y)) out.push(idx(x, y)); return out; }
+  if (o.tipo === 'fac' || o.tipo === 'reforma') { const D = content(s).facilities[o.fac.type] || { w: 1, h: 1 }, out = []; for (let y = o.fac.ty; y < o.fac.ty + D.h; y++) for (let x = o.fac.tx; x < o.fac.tx + D.w; x++) if (inMap(x, y)) out.push(idx(x, y)); return out; }
   return [];
 }
 export function retangulo(cells) {
@@ -104,6 +105,8 @@ export function encomendar(s, sp, h, espera, sexo) {
 export function obraTick(s, now = Date.now()) {
   const L = obras(s); if (!L.length && !aCaminho(s).length) return 0;
   let n = 0;
+  // 1.8.7: reforma de prédio que foi demolido: some junto
+  for (const o of [...L]) if (o.tipo === 'reforma' && !s.facilities.some(f => f.id === o.fid)) { L.splice(L.indexOf(o), 1); rebuildOcc(s); }
   for (const o of [...L].sort((a, b) => fimDe(a) - fimDe(b))) if (fimDe(o) <= now) { concluir(s, o, now); n++; }
   if (n || aCaminho(s).length) entregar(s, now);
   return n;
@@ -144,6 +147,8 @@ function concluir(s, o, now) {
     const h = habById(s, o.hab);
     if (h) aplicarAmpliacao(s, h, o.cells);
     log(s, `🏗 Ampliação pronta: ${h?.name || o.nome} ganhou ${o.cells?.length || 0} blocos.`, 'bom');
+  } else if (o.tipo === 'reforma') {
+    reformaPronta(s, o); // 1.8.7: prédio volta a 100%
   } else if (o.tipo === 'aterro') {
     const n = aterrar(s, o.cells || []);
     log(s, `🏗 Terraplanagem pronta: ${n} ${n === 1 ? 'bloco de água virou' : 'blocos de água viraram'} chão plano.`, 'bom');
@@ -193,6 +198,7 @@ export function cancelarObra(s, id, now = Date.now()) {
   obras(s).splice(obras(s).indexOf(o), 1);
   const v = o.custo || 0;
   for (const e of aCaminho(s)) e.espera = e.espera.filter(x => x !== o.id);
+  if (o.tipo === 'reforma') { const f = s.facilities.find(x => x.id === o.fid); if (f) delete f.reforma; }
   earn(s, 'metas', v); rebuildOcc(s); entregar(s, now);
   return { ok: true, msg: `Obra cancelada: R$ ${Math.round(v).toLocaleString('pt-BR')} devolvidos.`, valor: v };
 }

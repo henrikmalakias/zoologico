@@ -5,6 +5,7 @@ import { earn } from './staff.js';
 import { sortearOrigem, rotaChegada, fatorChegada, PCT_FAMILIA } from './rua.js';
 import { viveu, viuCena, papo } from './social.js';
 import { ganhaXp } from './carreira.js';
+import { penalDesgaste } from './gastos.js';
 
 // ---------- 1.8.6: visitantes com jeito próprio, filas de verdade, cenas dos animais e conversa com a equipe ----------
 // perfil: curioso (vê mais recintos e demora olhando), comilão (fome mais rápida), apressado (fica menos e tem menos paciência),
@@ -85,9 +86,9 @@ export function seedCrowd(s) {
 }
 const binCover = s => { const bins = s.furn.reduce((n, f) => n + (f.type === 'lixeira'), 0); return clamp((bins / Math.max(1, (s._pathN || 1) / 12)) * 0.7, 0, 0.85); };
 const has = (s, type) => s.furn.some(f => f.type === type);
-const F2 = (s, t) => { const C = content(s); return s.facilities.filter(f => papel(C, f.type) === t); };
+const F2 = (s, t) => { const C = content(s); return s.facilities.filter(f => papel(C, f.type) === t && !f.reforma); }; // 1.8.7: prédio em reforma fica fechado
 function virtualVisit(s, kid) {
-  const C = content(s), fac = t => s.facilities.filter(f => papel(C, f.type) === t);
+  const C = content(s), fac = t => s.facilities.filter(f => papel(C, f.type) === t && !f.reforma);
   const L = fac('lanchonete'), W = fac('banheiro'), J = fac('loja');
   const lucro = list => { const D = C.facilities[list[0].type]; return (D.venda || 0) - (D.custoVenda || 0); };
   if (L.length) earn(s, 'lanches', 0.7 * lucro(L));
@@ -98,9 +99,12 @@ function virtualVisit(s, kid) {
   const est = 0.35 + 0.3 * r.animais + 0.1 * !!L.length + 0.1 * !!W.length + 0.08 * !!J.length + 0.07 * !!fac('playground').length
     + (kid ? (W.some(w => C.facilities[w.type]?.familiar) ? 0.03 : -0.03) : 0)
     + 0.03 * has(s, 'lixeira') + 0.03 * (has(s, 'banco') || !!fac('banco').length) + 0.04 * !!(fac('mesas').length && L.length) - litterPenalty(s)
+    - desgasteVirtual(s) // 1.8.7: lanchonete, banheiro e loja velhos
     - filaVirtual(s); // 1.8.6: com o parque cheio e poucas lanchonetes/banheiros, a fila também pesa para quem não aparece no mapa
   recordSat(s, est, 0.02);
 }
+// 1.8.7: prédios de visitante desgastados pesam na visita de quem não aparece no mapa (até −0,08)
+function desgasteVirtual(s) { const C = content(s), L = s.facilities.filter(f => f.cond != null && ATENDE[papel(C, f.type)]); if (!L.length) return 0; return Math.min(0.08, L.reduce((t, f) => t + penalDesgaste(f), 0) / L.length * 0.8); }
 // quanto a fila pesa na visita virtual: gente no parque × procura por hora ÷ atendimentos por hora
 function filaVirtual(s) {
   const C = content(s); let cap = 0; for (const f of s.facilities) { const p = papel(C, f.type), A = ATENDE[p]; if (A && p !== 'loja') { const D = C.facilities[f.type]; cap += ((D.vagas || A[0]) * 60) / (D.atende || A[1]); } }
@@ -123,7 +127,7 @@ function routeTo(s, v, tx, ty) {
 }
 
 function chooseGoal(s, v) {
-  const C = content(s), F = t => s.facilities.filter(f => papel(C, f.type) === t);
+  const C = content(s), F = t => s.facilities.filter(f => papel(C, f.type) === t && !f.reforma);
   const go = (type, fac) => { const t = accessTile(s, fac); if (t && routeTo(s, v, t[0], t[1])) { v.goal = { type, id: fac.id }; return true; } return false; };
   const nearest = list => list.sort((a, b) => dist(v, tileToWorld(a.tx, a.ty)) - dist(v, tileToWorld(b.tx, b.ty)));
   if (v.trash && !v.panic) { // lixo na mão: vai até a lixeira mais próxima; sem lixeira por perto, joga no chão
@@ -169,6 +173,7 @@ function applyGoal(s, v) {
   const C = content(s), g = v.goal; v.goal = null;
   if (!g) return;
   const f = g.id && s.facilities.find(x => x.id === g.id);
+  if (f && penalDesgaste(f) > 0 && ['food', 'wc', 'loja'].includes(g.type)) { v.sat -= penalDesgaste(f); viveu(s, 'velho'); if (!v.queixa) v.queixa = 'velho'; } // 1.8.7: prédio velho
   if (g.type === 'food' && f) { const D = C.facilities[f.type] || C.facilities.lanchonete; earn(s, 'lanches', D.venda - D.custoVenda); v.hunger = 0; v.sat += 0.05; v.trash = true;
     const m = F2(s, 'mesas'); if (m.length && rnd(s) < 0.6) v.next = 'mesas'; }
   else if (g.type === 'sit' && f) { v.energy = clamp(v.energy + 0.3); v.sat += 0.06; }
@@ -279,7 +284,7 @@ function filaPasso(s, v, gameMin, filas, ctx) {
     v.serv = 0; v.servF = 0; v.useT = 0.3; return false; // termina: applyGoal no próximo passo (goal continua)
   }
   const f = s.facilities.find(x => x.id === v.fila);
-  if (!f || !isOpen(s)) { v.fila = 0; v.goal = null; v.route = []; return false; }
+  if (!f || !isOpen(s) || f.reforma) { v.fila = 0; v.goal = null; v.route = []; return false; }
   const q = filas.get(f.id) || { srv: 0, q: [v] }, k = q.q.indexOf(v), [cap, min] = atende(s, f);
   v.espera += gameMin;
   if (k === 0 && q.srv < cap) { // a vez dele

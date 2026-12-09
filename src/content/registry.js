@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.6';
+export const APP_VERSION = '1.8.7';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,16 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.7', data: '09/12/2026', titulo: 'Versão 1.8.7: gastos novos e progressão do zoo', itens: [
+    'Espécies trancadas: um zoo novo começa com zebra, girafa, macaco, flamingo e tartaruga. Leão, hipopótamo, elefante, rinoceronte e gorila abrem com estrelas, pontos de conservação, pontos de pesquisa e uma licença paga (Metas > Espécies). Quem já tinha a espécie no zoo continua com ela liberada',
+    'Pesquisa: pontos todo dia (veterinários, clínica, centro de cuidados e espécies diferentes) para liberar espécies e fazer projetos: Ração balanceada, Vacinas, Manutenção preventiva, Programa educativo, Energia solar e Contador do zoo (Metas > Pesquisa)',
+    'Conservação: pontos por animal ameaçado bem cuidado e por placa educativa perto dos recintos',
+    'Desafios sem fim: terminadas as metas, chegam 3 desafios de cada vez, com dinheiro, pesquisa e conservação de prêmio; a cada 3, o zoo sobe de nível',
+    'Gastos novos (nível médio): manutenção do parque que cresce com o tamanho do zoo, encargos sobre os salários, impostos sobre a receita do mês e reajuste anual dos salários, tudo no fechamento do mês',
+    'Prédios envelhecem: lanchonete, banheiro, loja e os outros perdem conservação com o tempo; prédio velho incomoda os visitantes. Toque nele e use Reformar (obra curta, fica fechado até terminar). Com o app fechado o subgerente manda reformar o que está muito velho',
+    'Rede social e jornal noticiam espécie liberada, pesquisa, reforma, fechamento do mês e reajuste; visitantes reclamam de prédio velho',
+    'Correção: o fechamento do mês não conta mais duas vezes os salários pagos no fechamento anterior',
+  ] },
   { versao: '1.8.6', data: '29/11/2026', titulo: 'Versão 1.8.6: rede social, jornal e personagens mais espertos', itens: [
     'Rede social do zoo num celular (botão Social na barra): os visitantes postam sobre a visita, com estrelas, foto dos animais e um contador de posts novos',
     'Nota online: a média das estrelas do dia. Nota boa traz mais visitantes e um pouco de reputação no dia seguinte; nota ruim afasta (fuga, sujeira, fila e preço alto viram reclamação)',

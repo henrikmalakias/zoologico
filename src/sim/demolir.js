@@ -147,7 +147,7 @@ export function planoDemolir(s, alvo) {
     const i = idx(x, y); if (!inArea(s, x, y) || y >= RUA.muro) continue;
     const hid = O.hab[i]; if (hid) continue; // dentro de recinto: só sai junto com o recinto inteiro
     const ob = O.obra[i] && OB.obraById(s, O.obra[i]);
-    if (ob) { if (ob.hab && ficam.has(ob.hab)) continue; if (ob.hab && P.recintos.some(r => r.id === ob.hab)) continue; if (ob.tipo === 'fac' || inteiro(OB.blocosDaObra(s, ob))) addObra(ob); continue; }
+    if (ob && ob.tipo !== 'reforma') { if (ob.hab && ficam.has(ob.hab)) continue; if (ob.hab && P.recintos.some(r => r.id === ob.hab)) continue; if (ob.tipo === 'fac' || inteiro(OB.blocosDaObra(s, ob))) addObra(ob); continue; }
     const fid = O.fac[i];
     if (fid) { const f = s.facilities.find(q => q.id === fid); if (!f) continue; if (C.facilities[f.type]?.fixo) { pulou.add('A entrada fica.'); continue; } if (temInternado(s, f)) { pulou.add('A clínica com animal internado ficou de fora.'); continue; } addFac(f); continue; }
     for (const f of s.furn) if (f.tx === x && f.ty === y) { P.furn.push({ tx: x, ty: y, type: f.type, volta: Math.round((C.furniture?.[f.type]?.custo || 0) * DEVOLVE.furn) }); P.cells.push(i); }

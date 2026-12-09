@@ -5,9 +5,20 @@ import { distribuirTurnos } from '../sim/turnos.js';
 import { migrarCarreira, prepara } from '../sim/carreira.js';
 import { content } from '../content/registry.js';
 import { migrarSocial, prepSocial, jeitoPorId } from '../sim/social.js';
+import { migrarProg, prog } from '../sim/progresso.js';
+import { prepCond } from '../sim/gastos.js';
 
 // Migrações: cada função leva o save da versão N para N+1.
 export const MIGRATIONS = {
+  // v13 -> v14 (versão 1.8.7): gastos novos e progressão. Prédios começam com 85% de conservação; as espécies que o zoo
+  // já tem (ou que estão a caminho) ficam liberadas; pontos de boas-vindas pelo tempo de jogo; nada do que existe muda
+  13: s => {
+    s.fin ||= { pendente: { salarios: 0, manutencao: 0 }, meses: [], novo: null };
+    s.fin.pendente = { parque: 0, encargos: 0, ...(s.fin.pendente || {}) };
+    for (const f of s.facilities || []) if (f.cond == null) f.cond = 0.85;
+    s.fin.pagoFech ??= s.fin.meses?.[s.fin.meses.length - 1]?.fixos || 0; // o último fechamento já está nos dias deste mês
+    migrarProg(s); s.schemaVersion = 14; return s;
+  },
   // v12 -> v13 (versão 1.8.6): rede social, jornal e nota online (começam vazios, nota pela satisfação atual) e o jeito de cada animal
   12: s => { migrarSocial(s); s.schemaVersion = 13; return s; },
   // v11 -> v12 (versão 1.8.3): tempo de obra. Nada muda no que já existe: tudo o que estava construído continua pronto;
@@ -92,8 +103,10 @@ export function deserialize(o) {
   }
   s.furn = s.furn || []; s.vstock = [];
   prepSocial(s); for (const a of s.animals) a.jeito ||= jeitoPorId(a.id);
+  prog(s); s.fin.pendente = { parque: 0, encargos: 0, ...(s.fin.pendente || {}) }; // 1.8.7
   rebuildOcc(s);
   const C = content(s);
+  prepCond(s); for (const f of s.facilities) if (f.reforma && !(s.obras || []).some(o => o.id === f.reforma)) delete f.reforma; // 1.8.7: conservação dos prédios
   for (const f of s.facilities) { const d = C.facilities[f.type]; if (d && !d.fixo && f.dir == null) f.dir = orientFacility(s, f, d); }
   if (s._sul) { delete s._sul; limparRuaDaFrente(s); }
   s.rua ||= { proxOnibus: 0 };

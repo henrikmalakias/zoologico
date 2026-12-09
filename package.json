@@ -1,9 +1,9 @@
 {
   "name": "projeto-zoologico",
-  "version": "1.8.6",
+  "version": "1.8.7",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "test": "node tests/sim.test.js && node tests/v11.test.js && node tests/v12.test.js && node tests/v13.test.js && node tests/v14.test.js && node tests/v16.test.js && node tests/v161.test.js && node tests/v162.test.js && node tests/v17.test.js && node tests/v171.test.js && node tests/v172.test.js && node tests/v1721.test.js && node tests/v172b.test.js && node tests/v172c.test.js && node tests/v172e.test.js && node tests/v172f.test.js && node tests/v173.test.js && node tests/v18.test.js && node tests/v181.test.js && node tests/v182.test.js && node tests/v183.test.js && node tests/v183b.test.js && node tests/v183b_demolir.test.js && node tests/v184.test.js && node tests/v184b.test.js && node tests/v185.test.js && node tests/v186.test.js" },
+  "scripts": { "dev": "vite", "build": "vite build", "test": "ZOO_LIBERA=1 node tests/sim.test.js && ZOO_LIBERA=1 node tests/v11.test.js && ZOO_LIBERA=1 node tests/v12.test.js && ZOO_LIBERA=1 node tests/v13.test.js && ZOO_LIBERA=1 node tests/v14.test.js && ZOO_LIBERA=1 node tests/v16.test.js && ZOO_LIBERA=1 node tests/v161.test.js && ZOO_LIBERA=1 node tests/v162.test.js && ZOO_LIBERA=1 node tests/v17.test.js && ZOO_LIBERA=1 node tests/v171.test.js && ZOO_LIBERA=1 node tests/v172.test.js && ZOO_LIBERA=1 node tests/v1721.test.js && ZOO_LIBERA=1 node tests/v172b.test.js && ZOO_LIBERA=1 node tests/v172c.test.js && ZOO_LIBERA=1 node tests/v172e.test.js && ZOO_LIBERA=1 node tests/v172f.test.js && ZOO_LIBERA=1 node tests/v173.test.js && ZOO_LIBERA=1 node tests/v18.test.js && ZOO_LIBERA=1 node tests/v181.test.js && ZOO_LIBERA=1 node tests/v182.test.js && ZOO_LIBERA=1 node tests/v183.test.js && ZOO_LIBERA=1 node tests/v183b.test.js && ZOO_LIBERA=1 node tests/v183b_demolir.test.js && ZOO_LIBERA=1 node tests/v184.test.js && ZOO_LIBERA=1 node tests/v184b.test.js && ZOO_LIBERA=1 node tests/v185.test.js && ZOO_LIBERA=1 node tests/v186.test.js && node tests/v187.test.js" },
   "dependencies": { "three": "0.187.0" },
   "devDependencies": { "vite": "8.3.6" }
 }

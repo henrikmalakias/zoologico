@@ -27,7 +27,7 @@ function parque() {
 const aoVivo = (s, segs, dt = 0.1, vel = 3) => { for (let k = 0; k < segs / dt; k++) { const f = vel * timeFactor(s), ctx = { abstract: false, realDt: dt, moveMul: Math.min(3, Math.max(1, f / 24)), now }; step(s, (dt * f) / 60, ctx); } };
 
 // 1) save
-ok(SCHEMA === 13 && typeof MIGRATIONS[12] === 'function', 'save 13 com migração 12 → 13');
+ok(SCHEMA >= 13 && typeof MIGRATIONS[12] === 'function', 'save 13 (ou mais novo) com migração 12 → 13');
 { const s = newGame(now); ok(!!s.social && Array.isArray(s.social.posts) && Array.isArray(s.social.jornal) && s.settings.emojis === true, 'jogo novo: rede social vazia e emojis ligados');
   const j = JSON.stringify(serialize(s)); ok(!/_emo|_papo|_brinca|_curioso/.test(j), 'emojis e conversas ficam fora do save'); }
 { // save 12 (feito como na 1.8.5): nada se perde
@@ -35,11 +35,11 @@ ok(SCHEMA === 13 && typeof MIGRATIONS[12] === 'function', 'save 13 com migraçã
   delete o.social; for (const a of o.animals) delete a.jeito; o.schemaVersion = 12; delete o.settings.emojis;
   const antes = { hab: o.habitats.length, an: o.animals.length, st: o.staff.length, fac: o.facilities.length, money: o.money, ids: o.animals.map(a => a.id).join() };
   const m = deserialize(JSON.parse(JSON.stringify(o)));
-  ok(m.schemaVersion === 13 && m.habitats.length === antes.hab && m.animals.length === antes.an && m.staff.length === antes.st && m.facilities.length === antes.fac && m.money === antes.money && m.animals.map(a => a.id).join() === antes.ids, 'save 12 abre no 13 sem perder recintos, animais, equipe, prédios e dinheiro');
+  ok(m.schemaVersion === SCHEMA && m.habitats.length === antes.hab && m.animals.length === antes.an && m.staff.length === antes.st && m.facilities.length === antes.fac && m.money === antes.money && m.animals.map(a => a.id).join() === antes.ids, 'save 12 abre no 13 sem perder recintos, animais, equipe, prédios e dinheiro');
   ok(m.social && m.social.posts.length === 0 && m.social.nota >= 1 && m.social.nota <= 5 && m.social.efeito.vis === 0 && m.settings.emojis === true, 'migração: rede social começa vazia, nota pela satisfação e sem efeito no primeiro dia');
   ok(m.animals.every(a => SOC.JEITOS[a.jeito]), 'migração: cada animal ganha um jeito');
   const m2 = deserialize(JSON.parse(JSON.stringify(serialize(m)))); ok(JSON.stringify(m2.social) === JSON.stringify(m.social), 'rede social vai e volta do save igual');
-  const o11 = JSON.parse(JSON.stringify(o)); o11.schemaVersion = 11; delete o11.obras; delete o11.aCaminho; ok(deserialize(o11).schemaVersion === 13, 'save 11 também chega ao 13'); }
+  const o11 = JSON.parse(JSON.stringify(o)); o11.schemaVersion = 11; delete o11.obras; delete o11.aCaminho; ok(deserialize(o11).schemaVersion === SCHEMA, 'save 11 também chega ao 13'); }
 
 // 2) rotina: 3 a 6 posts por dia (mais os acontecimentos), nota e jornal todo dia
 { const s = parque(); hora(s, 0); const d0 = s.clock.day; simulateAbstract(s, 5 * 1440, { now });

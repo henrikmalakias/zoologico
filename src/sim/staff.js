@@ -253,7 +253,7 @@ function completeTask(s, st) {
   const mgr = s.managers[0];
   const foodMul = mgr ? (mgr.traits.includes('perdulario') ? 1.2 : 1) * (mgr.traits.includes('economico') ? 0.85 : 1) * (1.1 - 0.05 * mgr.attrs.economia) : 1;
   switch (t.type) {
-    case 'feed': if (h) { const n = s.animals.filter(a => a.hab === h.id).length; h.food = 1; spend(s, 'comida', 25 * Math.max(1, n) * foodMul); gateSlip(s, st, h); } break;
+    case 'feed': if (h) { const n = s.animals.filter(a => a.hab === h.id).length; h.food = 1; spend(s, 'comida', 25 * Math.max(1, n) * foodMul * (s.prog?.proj?.racao ? 0.85 : 1)); gateSlip(s, st, h); } break;
     case 'water': if (h) { h.waterLvl = 1; gateSlip(s, st, h); } break;
     case 'clean': if (h) { h.dirt = []; recalcClean(s, h); gateSlip(s, st, h); } break;
     case 'checkup': if (h) { h.checkupDay = Math.floor(s.clock.min / 1440); for (const a of s.animals) if (a.hab === h.id) a.health = clamp(a.health + 0.03); } break;
