@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.7';
+export const APP_VERSION = '1.8.7b';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,14 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.7b', data: '18/12/2026', titulo: 'Versão 1.8.7b: filhotes, doações e resgates', itens: [
+    'Casal e gestação: um macho e uma fêmea adultos e bem cuidados no mesmo recinto podem ter filhote. A fêmea fica grávida por 2 a 8 dias de jogo (elefante mais tempo, flamingo menos) e a ficha mostra quanto falta',
+    'Filhote cresce em 3 fases (bebê, jovem e adulto) e vira adulto em 10 a 30 dias de jogo, conforme a espécie. A ficha mostra a mãe, o pai e os filhotes',
+    'Permitir filhotes: botão em cada recinto. Recinto lotado avisa para ampliar ou doar',
+    'Doar: na ficha do animal, envie um animal sobrando para outro zoo e ganhe pontos de conservação (mais se a espécie estiver ameaçada)',
+    'Pedidos (1 por semana de jogo): outro zoo oferece um animal de graça ou chega um animal resgatado que fica na clínica e depois vai para o recinto. Aceite ou recuse em até 1 dia; com o app fechado o subgerente aceita o que couber',
+    'Rede social e jornal noticiam gestação, filhote, doação e resgate. 2 metas novas: Família crescendo e Herói dos animais',
+  ] },
   { versao: '1.8.7', data: '09/12/2026', titulo: 'Versão 1.8.7: gastos novos e progressão do zoo', itens: [
     'Espécies trancadas: um zoo novo começa com zebra, girafa, macaco, flamingo e tartaruga. Leão, hipopótamo, elefante, rinoceronte e gorila abrem com estrelas, pontos de conservação, pontos de pesquisa e uma licença paga (Metas > Espécies). Quem já tinha a espécie no zoo continua com ela liberada',
     'Pesquisa: pontos todo dia (veterinários, clínica, centro de cuidados e espécies diferentes) para liberar espécies e fazer projetos: Ração balanceada, Vacinas, Manutenção preventiva, Programa educativo, Energia solar e Contador do zoo (Metas > Pesquisa)',

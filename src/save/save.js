@@ -7,9 +7,14 @@ import { content } from '../content/registry.js';
 import { migrarSocial, prepSocial, jeitoPorId } from '../sim/social.js';
 import { migrarProg, prog } from '../sim/progresso.js';
 import { prepCond } from '../sim/gastos.js';
+import { migrarFilhotes } from '../sim/filhotes.js';
+import { migrarPedidos, pedidos } from '../sim/pedidos.js';
 
 // Migrações: cada função leva o save da versão N para N+1.
 export const MIGRATIONS = {
+  // v14 -> v15 (versão 1.8.7b): filhotes e pedidos. Recintos com "Permitir filhotes" ligado; sem gestação em andamento;
+  // filhotes que já existiam continuam crescendo no ritmo antigo; primeiro pedido de doação/resgate em 2 dias
+  14: s => { migrarFilhotes(s); migrarPedidos(s); s.schemaVersion = 15; return s; },
   // v13 -> v14 (versão 1.8.7): gastos novos e progressão. Prédios começam com 85% de conservação; as espécies que o zoo
   // já tem (ou que estão a caminho) ficam liberadas; pontos de boas-vindas pelo tempo de jogo; nada do que existe muda
   13: s => {
@@ -103,6 +108,7 @@ export function deserialize(o) {
   }
   s.furn = s.furn || []; s.vstock = [];
   prepSocial(s); for (const a of s.animals) a.jeito ||= jeitoPorId(a.id);
+  pedidos(s); for (const h of s.habitats) if (h.filhotes == null) h.filhotes = true; // 1.8.7b
   prog(s); s.fin.pendente = { parque: 0, encargos: 0, ...(s.fin.pendente || {}) }; // 1.8.7
   rebuildOcc(s);
   const C = content(s);

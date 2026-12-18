@@ -29,6 +29,9 @@ export const PROJETOS = {
 };
 // pontos por dia de conservação por animal bem cuidado, pelo status da Lista Vermelha
 const CONS_STATUS = { 'Pouco preocupante': 0.02, 'Quase ameaçada': 0.1, 'Quase ameaçado': 0.1, 'Vulnerável': 0.2, 'Em perigo': 0.35, 'Criticamente em perigo': 0.5 };
+// 1.8.7b: peso da espécie pela Lista Vermelha (filhote, doação e resgate de espécie ameaçada valem mais)
+const PESO = { 'Pouco preocupante': 1, 'Quase ameaçada': 1.2, 'Quase ameaçado': 1.2, 'Vulnerável': 1.5, 'Em perigo': 2, 'Criticamente em perigo': 3 };
+export const pesoAmeaca = (s, sp) => PESO[ZOOPEDIA[sp]?.status] ?? 1;
 // modo de teste (só no Node): os testes antigos usam qualquer espécie num zoo novo
 const TUDO = typeof process !== 'undefined' && process?.env?.ZOO_LIBERA === '1';
 
@@ -170,7 +173,7 @@ export function cumprido(s, g) {
 // chamado a cada hora (com as metas fixas) e no começo do dia
 export function checkDesafios(s, METAS = null) {
   const P = prog(s), D = P.des;
-  if (METAS && !metasFixasFeitas(s, METAS)) return;
+  if (METAS && !D.liberado && !metasFixasFeitas(s, METAS)) return; // depois de abertos, metas fixas novas não pausam os desafios
   if (METAS) D.liberado = true;
   if (!D.liberado) return;
   for (const g of [...D.ativos]) if (cumprido(s, g)) {

@@ -1,4 +1,5 @@
 import { noticia, jeitoPorId } from './social.js';
+import { filhotesDia, adultoDe, escalaIdade } from './filhotes.js';
 import { content } from '../content/registry.js';
 import { clamp, rnd, pick, uid, log, hourOf } from './util.js';
 import { TILE, HALF, MAP, tileToWorld, worldToTile, waterDepth, idx, inMap, depthAt } from './grid.js';
@@ -17,7 +18,7 @@ const spv = (s, sp, campo, tbl, def) => content(s).species[sp]?.[campo] ?? tbl[s
 export const speedOf = (s, sp) => spv(s, sp, 'velocidade', SPEED, 1.3);
 export const raioOf = (s, sp) => spv(s, sp, 'raio', RADIUS, 0.7);
 export const caladoOf = (s, sp) => spv(s, sp, 'calado', DRAFT, 1);
-const radiusOf = (s, a) => { const S = content(s).species[a.sp]; const f = S && a.age < S.vida.adulto ? 0.5 + 0.5 * (a.age / S.vida.adulto) : 1; return raioOf(s, a.sp) * f; };
+const radiusOf = (s, a) => { const S = content(s).species[a.sp]; return raioOf(s, a.sp) * escalaIdade(S, a); };
 // obstáculos fixos do habitat: plantas, comedouro e bebedouro (cache até a próxima construção)
 export function habObstacles(s, h) {
   if (h._obs && h._obsV === s._ver) return h._obs;
@@ -50,7 +51,7 @@ export function waterRule(S) {
   const modo = S?.aguaModo || (S?.tracos?.nada ? 'vadeador' : 'evita');
   return { modo, max: modo === 'anfibio' ? 99 : (S?.aguaMax ?? (modo === 'vadeador' ? 1.0 : 0.3)) };
 }
-const ageF = (S, a) => (S && a.age < S.vida.adulto ? 0.5 + 0.5 * (a.age / S.vida.adulto) : 1);
+const ageF = (S, a) => escalaIdade(S, a);
 export function maxDepth(s, a) { const S = content(s).species[a.sp], W = waterRule(S); return W.max >= 99 ? 99 : W.max * ageF(S, a); }
 const okFor = (s, a) => { if (!s.height) return undefined; const m = maxDepth(s, a); return m >= 99 ? undefined : (x, z) => depthAt(s, x, z) <= m; };
 // pontos de água do habitat com profundidade entre min e max (para banho, filtrar comida, hipopótamo de dia)
@@ -70,7 +71,7 @@ function waterSpot(s, h, min, max) {
 // ---------- árvores (1.7.2a): quem sobe ----------
 const TREE_ST = new Set(['climb_up', 'tree', 'tree_move', 'salto', 'tree_sleep', 'climb_down']);
 export const aloft = a => TREE_ST.has(a.st) || (a.cy || 0) > 0.01;
-export const climber = (S, a) => !!S?.tracos?.escala && ((S.raio ?? RADIUS[a.sp] ?? 0.7) <= 0.4 || a.age < S.vida.adulto);
+export const climber = (S, a) => !!S?.tracos?.escala && ((S.raio ?? RADIUS[a.sp] ?? 0.7) <= 0.4 || a.age < adultoDe(S, a));
 const treesOf = (s, h) => habObstacles(s, h).filter(o => o.tree);
 function branchSpot(s, o) {
   const ang = rnd(s) * 6.283, r0 = o.r + 0.15, rr = r0 + rnd(s) * Math.max(0.15, o.copa * 0.75 - r0);
@@ -214,7 +215,7 @@ export function updateAnimals(s, gameMin, ctx) {
     if (a.internado) { tickInternado(s, a, S, gameMin); continue; } // na Clínica veterinária: fora do habitat
     if (a.sedAte && s.clock.min >= a.sedAte && !a.carriedBy) acordaSedacao(s, a); // o sedativo acabou
     const h = habById(s, a.hab);
-    const baby = a.age < S.vida.adulto;
+    const baby = a.age < adultoDe(S, a);
     const fora = a.escaped ? 0.25 : 1; // fora do habitat o animal acha algo para comer e beber
     a.hunger = clamp(a.hunger + (baby ? 0.06 : 0.05) * hrs * fora);
     a.thirst = clamp(a.thirst + 0.07 * hrs * fora);
@@ -321,7 +322,7 @@ function waterFlags(s, a, S, dt) {
 }
 function behave(s, a, h, S, ctx) {
   const dt = ctx.realDt * ctx.moveMul; if (dt <= 0) return;
-  const sp = speedOf(s, a.sp) * (a.age < S.vida.adulto ? 0.8 : 1);
+  const sp = speedOf(s, a.sp) * (a.age < adultoDe(S, a) ? 0.8 : 1);
   if (a.sedated) { a.st = 'sedado'; a.asleep = true; a.tgt = null; a.toca = null; a.preso = false; a.guard = false; if (a.cy) a.cy = Math.max(0, a.cy - dt * 3); a.jy = 0; return; }
   if (a.escaping) { escapeAnim(s, a, h, dt, sp); return; }
   if (a.escaped) {
@@ -501,7 +502,7 @@ export function perigoDe(s, a) {
   if (a.sedated || a.carriedBy || a.escaped || a.internado || (a.preso && a.st === 'in_toca')) return 0;
   if (a.stress > 0.6) P += 1;
   if (a.hunger > 0.75) P += 0.5;
-  if (a.sex === 'F' && a.age >= S.vida.adulto && s.animals.some(b => b !== a && b.hab === a.hab && b.sp === a.sp && b.age < S.vida.adulto && Math.hypot(b.x - a.x, b.z - a.z) < 8)) P += 1;
+  if (a.sex === 'F' && a.age >= adultoDe(S, a) && s.animals.some(b => b !== a && b.hab === a.hab && b.sp === a.sp && b.age < adultoDe(S, b) && Math.hypot(b.x - a.x, b.z - a.z) < 8)) P += 1;
   return P;
 }
 // a partir deste perigo o animal conta como perigoso: é recolhido na toca (ou sedado) antes dos serviços e pode atacar a equipe
@@ -771,19 +772,5 @@ export function dailyAnimals(s) {
       if (rnd(s) < p) { a.sick = true; log(s, `${a.name} (${S.nome}) ficou doente.`, 'ruim'); }
     }
   }
-  // reprodução
-  for (const h of s.habitats) {
-    const I = habInfo(s, h);
-    for (const sp of Object.keys(I.count)) {
-      const S = C.species[sp]; if (!S) continue;
-      const g = s.animals.filter(a => a.hab === h.id && a.sp === sp && !a.escaped && a.age >= S.vida.adulto && a.age < S.vida.velhice);
-      const ok = g.some(a => a.sex === 'M') && g.some(a => a.sex === 'F');
-      const w = g.reduce((t, a) => t + a.welfare, 0) / Math.max(1, g.length);
-      if (ok && w > 0.7 && I.count[sp] < S.social.max && rnd(s) < 0.04) {
-        const b = newAnimal(s, sp, h, false); s.animals.push(b);
-        log(s, `Nasceu um filhote de ${S.nome.toLowerCase()} no ${h.name}!`, 'bom');
-        noticia(s, 'filhote', { sp, recinto: h.name });
-      }
-    }
-  }
+  filhotesDia(s); // 1.8.7b: casal, gestação e nascimento (filhotes.js)
 }

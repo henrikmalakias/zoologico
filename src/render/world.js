@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { escalaIdade, adultoDe } from '../sim/filhotes.js';
 import { RuaView } from './rua.js';
 import { ObraView } from './obras.js';
 import { Kit, buildAnimal, animateAnimal, buildPerson, buildPlant, buildFacility, buildFurn, furnParts, groupParts, mergeStatic, mergeRig, buildVehicle, buildTool, buildCones, buildToca } from './models.js';
@@ -448,7 +449,7 @@ export class World {
       const o = e.o, climbing = a.st === 'climb_up' || a.st === 'climb_down', moving = (Math.hypot(a.x - e.px, a.z - e.pz) > 0.002 || climbing) && dt > 0 && !a.carriedBy;
       const vInst = dt > 0 ? Math.hypot(a.x - e.px, a.z - e.pz) / dt : 0; e.v = (e.v ?? vInst) + (Math.min(vInst, 30) - (e.v ?? vInst)) * Math.min(1, dt * 8);
       e.px = a.x; e.pz = a.z;
-      const S = C.species[a.sp]; let sc = a.age < S.vida.adulto ? 0.5 + 0.5 * (a.age / S.vida.adulto) : 1;
+      const S = C.species[a.sp]; let sc = escalaIdade(S, a);
       let x = a.x, z = a.z, rot = a.rot || 0, y = walkY(s, x, z) + (a.jy || 0) + (a.cy || 0) + (a.st === 'in_toca' ? 0.2 : 0);
       // na água funda o corpo boia na linha d'água (hipopótamo: só olhos e narinas de fora)
       if (!a.cy && s.height) { const fl = WATER_Y - (C.species[a.sp].calado ?? DRAFT[a.sp] ?? 1) * sc; if (fl > y && a._nada) y = fl; }
@@ -469,7 +470,7 @@ export class World {
             if (a.sp === 'elefante') lama = fundo < 1.2 && (e.bathT % 14) > 7 ? 1 : 2; else lama = fundo < (a.sp === 'hipopotamo' ? 0.6 : 0.9) ? 1 : 0;
             if (lama === 1 && e.bathT > 1.5) e.mud = 1; }
           else { e.bathT = 0; if (e.mud) e.mud = Math.max(0, e.mud - dt / 160); }
-          animateUltraAnimal(o, a, dt, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < S.vida.adulto ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama });
+          animateUltraAnimal(o, a, dt, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < adultoDe(S, a) ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama });
         } else animateSDFAnimal(o, a, dt, moving, a.sp);
         if (tpl?.userData.estilo) { const d2 = this.camera.position.distanceToSquared(o.position), lim = (this.eco ? 0.6 : 1) * (this.max ? 1 : 0.6), near = this.ultra && tpl.userData.ultra && d2 < (e.near ? 1900 : 1500) * lim; e.near = near; for (const c of o.children) if (c.userData.fur) c.visible = near && (!c.userData.juba || d2 < (this.eco ? 500 : 1100) * (this.max ? 1 : 0.6)); /* 1.8.2: Economia encurta a distância do pelo e da juba; 1.8.4b: Equilibrado também */ const wet = (a._wet || 0) > 0.2 && !a.carriedBy;
           const nl = e.mud > 0.66 ? 1 : e.mud > 0.33 ? 2 : e.mud > 0.04 ? 3 : 0;

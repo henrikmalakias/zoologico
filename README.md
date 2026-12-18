@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.7
+# Projeto Zoológico — v1.8.7b
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -185,3 +185,12 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - UI: Metas com abas Metas / Espécies / Pesquisa e contador no botão (espécie pronta para liberar ou projeto ao alcance), cadeado e "como liberar" na construção rápida e na compra de animais, conservação e botão Reformar na ficha do prédio, Finanças e fechamento com encargos, manutenção do parque e impostos, ícones novos (calculadora, martelo, nível).
 - Save: SCHEMA 14 (migração 13 → 14: prédios com 85%, espécies que o zoo já tem ou que estão a caminho ficam liberadas, pontos de boas-vindas pelo tempo de jogo). Contrato de DLC: campos opcionais `libera` na espécie e `desgaste` no prédio.
 - Testes: `tests/v187.test.js` (roda sem o modo de teste); os testes antigos rodam com `ZOO_LIBERA=1` (todas as espécies liberadas). Navegador: `tests/v187_browser.py NOVO VELHO` e capturas `tests/v187_shots.py URL PREFIXO`.
+
+
+## Filhotes, doações e resgates (1.8.7b)
+- Escolhas do usuário: imprevistos raros (1 a cada ~5 dias de jogo), inspeção com nota + prêmio ou multa, doença que se espalha só no recinto com botão Quarentena, visitante exigente = VIP com pedido e crítico do jornal, Modo Tranquilo com imprevistos mais leves (tudo isso na 1.8.7c); gestação pela espécie, encurtada; pedidos de doação e resgate 1 por semana de jogo; 1.8.7b e 1.8.7c separadas (espécies novas passam para a 1.8.7d).
+- `src/sim/filhotes.js`: casal (macho e fêmea adultos, bem-estar médio > 70%), `a.gest` (2 a 8 dias de jogo: `GEST`), no máximo 1 gestação de cada vez por espécie no recinto (2 em grupo de 10+), descanso de 3 gestações; filhote com `a.adulto` (10 a 30 dias: `CRESCE`) em 3 fases (bebê, jovem, adulto; `faseDe`, `escalaIdade`); animais antigos sem `a.adulto` seguem o `S.vida.adulto` de antes. `h.filhotes` (Permitir filhotes) e aviso de recinto lotado. Substitui a reprodução antiga de `dailyAnimals`.
+- `src/sim/pedidos.js`: `doarAnimal` (conservação × peso da Lista Vermelha), pedidos a cada 7 dias alternando doação recebida (chega de caminhão por `encomendar`, de graça) e resgate (animal ferido internado na Clínica; na alta vai para o recinto escolhido), validade de 1 dia, subgerente aceita com o app fechado. Escolhas por contador (não usa o sorteio do jogo).
+- UI: cartão Família na ficha do animal (gestação, fase, mãe, pai, filhotes), pílulas Bebê/Jovem/Grávida/Resgatado, botão Doar; cartão Filhotes na ficha do recinto com Permitir filhotes; janela de pedido que abre sozinha (pausa com "Pausar em alerta") e botão "N pedidos" no mapa; ícones mamadeira e caixa. Notícias: gestação, filhote, doação, doação recebida, resgate. 2 metas novas.
+- Save: SCHEMA 15 (migração 14 → 15: Permitir filhotes ligado em todos os recintos, primeiro pedido em 2 dias). Contrato de DLC: `vida.gestacao` e `vida.cresce` opcionais.
+- Testes: `tests/v187b.test.js`; navegador `tests/v187b_browser.py NOVO VELHO`, capturas `tests/v187b_shots.py URL PREFIXO`.

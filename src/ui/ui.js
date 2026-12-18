@@ -11,6 +11,8 @@ import { worldToTile, tileToWorld, idx, inMap, AREAS, TILE } from '../sim/grid.j
 import { stars, hire, fireById, expandArea, METAS, VAGAS, SPEEDS, H2, MES, fixedDaily } from '../sim/core.js';
 import * as PG from '../sim/progresso.js';
 import * as GA from '../sim/gastos.js';
+import * as FIL from '../sim/filhotes.js';
+import * as PED from '../sim/pedidos.js';
 import { checkToca, placeToca, checkExpand, expandHabitat, checkShrink, shrinkHabitat, movableAt, moveObject, checkHabitat, placeHabitat, paintTerrain, placePlant, checkFacility, placeFacility, buyAnimal, sellAnimal, demolish, setTicket, setSalary, renameHabitat, habitatCost, sculpt, SCULPT_COST } from '../sim/build.js';
 import { heightAt } from '../sim/grid.js';
 import { distributeFurniture, levelSpacing } from '../sim/furn.js';
@@ -121,13 +123,14 @@ export class UI {
     this.el.undo = h('button', { class: 'undo hidden', onclick: () => this.g.undoLast() }, '↶ Desfazer');
     // próximo alerta: leva a câmera até o alerta seguinte e abre as opções
     this.el.nextAlert = h('button', { class: 'nextalert hidden', title: 'Próximo alerta', onclick: () => this.nextAlert() });
+    this.el.pedido = h('button', { class: 'nextalert pedido hidden', title: 'Pedidos de doação e resgate', onclick: () => this.openModal('pedido') }); // 1.8.7b
     // faixa de atualização: fica na tela até a pessoa escolher
     this.el.updBar = h('div', { class: 'updbar hidden' });
     // visita aos recintos (1.7.2b): botão Entrar/Sair perto do portão, faixa com o nome do recinto e o aviso de perigo, e clarão do ataque
     this.el.visitBtn = h('button', { class: 'btn visitbtn hidden', onclick: () => { const g = this.g; if (g.habVisita()) g.sairVisita(); else { const hb = g.portaoPerto(); if (hb) g.entrarVisita(hb); } } }, rico('🚪 Entrar', 20));
     this.el.visitMsg = h('div', { class: 'visitmsg hidden' }); this.el.flash = h('div', { class: 'flash' });
     this.el.liveBar = h('div', { class: 'livebar hidden' }, this.el.visitBtn, h('button', { class: 'btn red', onclick: () => this.g.toggleLive() }, 'Sair do AO VIVO'));
-    R.append(this.el.alerts, this.el.camPad, this.el.undo, this.el.nextAlert, this.el.updBar, this.el.bar, this.el.drawer, this.el.sheet, this.el.confirm, this.el.toasts, this.el.joy, this.el.cross, this.el.liveBar, this.el.visitMsg, this.el.flash);
+    R.append(this.el.alerts, this.el.camPad, this.el.undo, this.el.nextAlert, this.el.pedido, this.el.updBar, this.el.bar, this.el.drawer, this.el.sheet, this.el.confirm, this.el.toasts, this.el.joy, this.el.cross, this.el.liveBar, this.el.visitMsg, this.el.flash);
     this.setupJoystick();
   }
   nextAlert() {
@@ -138,6 +141,7 @@ export class UI {
     this.openAlert(a.id);
   }
   updateNextAlert() {
+    { const n = PED.pendentes(this.s).length, b = this.el.pedido; b.classList.toggle('hidden', !n || this.g.live || !this.el.drawer.classList.contains('hidden')); const txt = `${n} pedido${n > 1 ? 's' : ''} ›`; if (n && b._t !== txt) { b.innerHTML = svg('caixa', 22) + txt; b._t = txt; } b.classList.toggle('abaixo', !!this.s.alerts.length); }
     const n = this.s.alerts.length, b = this.el.nextAlert; b.classList.toggle('hidden', !n || this.g.live || !this.el.drawer.classList.contains('hidden'));
     if (n) { const open = this.s.alerts.filter(a => !a.assigned).length, txt = `${open ? `${open} alerta${open > 1 ? 's' : ''}` : 'a caminho'} ›`; if (b._t !== txt) { b.innerHTML = svg(open ? 'siren' : 'warn', 22) + txt; b._t = txt; } b.classList.toggle('calm', !open); }
   }
@@ -618,13 +622,15 @@ export class UI {
           h('div', { class: 'info' }, placa(a.name, null, 'animal', 'nome'), fita(COR.animal, icon(a.sex === 'M' ? 'macho' : 'femea', 16), `${S.nome} · ${a.sex === 'M' ? 'macho' : 'fêmea'} · ${Math.floor(a.age)} ${Math.floor(a.age) === 1 ? 'dia' : 'dias'}`),
             h('div', { class: 'humor' }, icon(H.ic, 24), h('span', {}, H.txt)))),
         h('div', { class: 'pills' }, pill(fi ? 'clinica' : a.sedAte ? 'sono' : 'relogio', estado), JEITOS[a.jeito] ? pill(JEITOS[a.jeito].ic, JEITOS[a.jeito].nome, 'sol') : null, fi ? pill('relogio', `alta em ${Math.floor(faltam / 1440) ? Math.floor(faltam / 1440) + ' d ' : ''}${Math.floor((faltam % 1440) / 60)} h`) : null,
-          a.sick ? pill('saude', a.health < 0.4 ? 'Doente (grave)' : 'Doente', 'ruim') : null, a.escaped ? pill('warn', 'Fugiu!', 'ruim') : null, a.age < S.vida.adulto ? pill('brilho', 'Filhote', 'bom') : null),
+          a.sick ? pill('saude', a.health < 0.4 ? 'Doente (grave)' : 'Doente', 'ruim') : null, a.escaped ? pill('warn', 'Fugiu!', 'ruim') : null, FIL.ehFilhote(S, a) ? pill('mamadeira', FIL.FASE_NOME[FIL.faseDe(S, a)], 'bom') : null, a.gest ? pill('coracao', 'Grávida', 'bom') : null, a.resgatado ? pill('clinica', 'Resgatad' + g, 'sol') : null),
+        this.familiaCard(a, S, g),
         tiles([['bemestar', 'Bem-estar', a.welfare], ['saude', 'Saúde', a.health], ['energia', 'Energia', a.energy], ['comida', 'Fome', a.hunger, 1], ['agua', 'Sede', a.thirst, 1], ['estresse', 'Estresse', a.stress, 1]].map(([ic, n, v, inv]) => tile(ic, pct(v), n, v, corBarra(v, inv)))),
         prob ? dica(prob[0], prob[1], h('div', { class: 'muted' }, prob[2]))
           : cur.length ? dica('lampada', 'Você sabia?', saibaMais(this, 'cur:' + a.sp, cur[0], cur.slice(1).join(' '))) : null,
         barraRb(rb('casa', 'Recinto', () => { const x = hb || habById(s, a.habOrig); if (x) this.select('hab', x.id); }), rb('caminhao', 'Mover', () => this.startMove(a.id), 'verde'),
           rb('lapis', 'Nome', () => this.askText(`Novo nome para ${a.name}`, a.name, n => { a.name = n.slice(0, 24); this.renderSheet(); this.toast(`Agora se chama ${a.name}!`, 'bom'); })),
           rb('livro', 'Zoopédia', () => this.openZoopedia(a.sp)),
+          rb('caminhao', 'Doar', () => this.askConfirm(`Doar ${a.name} a outro zoo? Você não recebe dinheiro, mas ganha ${Math.round(PED.PEDIDOS.consDoar * PG.pesoAmeaca(s, a.sp))} pontos de conservação.`, () => { this.g.snapshot('doação de ' + a.name); const r = PED.doarAnimal(s, a.id); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) this.closeSheet(); }), 'verde'),
           rb('coin', 'Vender', () => this.askConfirm(`Vender ${a.name}? Você recebe 40% do valor (${money(Math.round(S.custo * 0.4))}).`, () => { this.g.snapshot('venda de ' + a.name); const r = sellAnimal(s, a.id); this.toast(r.ok ? `Tchau, ${a.name}! Vendid${g} por 40% do valor.` : r.msg, r.ok ? 'bom' : 'ruim'); if (r.ok) this.closeSheet(); }), 'red'))];
     } else if (kind === 'hab') {
       const hb = habById(s, id); if (!hb) return this.closeSheet(); const F = C.fences[hb.fence];
@@ -648,6 +654,7 @@ export class UI {
         hb.breaches?.length ? fig('perigo', h('b', {}, icon('cercaC', 20), `Cerca rompida em ${hb.breaches.length} ponto(s)`), h('div', { class: 'muted' }, 'Envie um segurança antes que alguém fuja!')) : null,
         hb.obra ? null : tiles([['comida', 'Comida', hb.food], ['agua', 'Água', hb.waterLvl], ['limpeza', 'Limpeza', hb.clean], ['cercaC', 'Cerca', hb.fenceHp]].map(([ic, n, v]) => tile(ic, pct(v), n, v, corBarra(v))), 4),
         this.lotacaoCard(hb),
+        hb.obra || !sps.length ? null : this.filhotesCard(hb),
         ...(hb.obra ? [] : sg.length ? [secao('lampada', 'Sugestões', h('span', { class: 'muted' }, `${sg.length}`)), ...sg.map(([tx, lab, fn, bad]) => h('div', { class: 'row' }, rico(tx, 18), h('button', { class: 'btn sm' + (bad ? ' red' : ''), onclick: fn }, lab)))]
           : [dica('ok', 'Tudo certo por aqui', h('div', { class: 'muted' }, 'Nenhuma melhoria pendente neste recinto.'))]),
         ...(sps.length ? sps.map(sp => { const su = suitability(s, hb, sp), n = an.filter(a => a.sp === sp).length; return fig('', h('div', { class: 'top' }, h('span', { style: 'display:flex;gap:8px;align-items:center' }, mini(s, sp, 34), h('b', {}, `${C.species[sp].nome} (${n})`)), pill(su.total >= 0.8 ? 'bemestar' : 'warn', 'Combina ' + pct(su.total), su.total >= 0.8 ? 'bom' : su.total < 0.6 ? 'ruim' : 'sol')),
@@ -825,7 +832,7 @@ export class UI {
   closeModal() { this.modal?.remove(); this.modal = null; this.modalFn = null; this.modalName = null; if (this._demPrev) { this._demPrev = false; this.g.world.hidePreview(); } }
   openModal(name, tab) {
     this.tabs = this.tabs || {}; if (tab) this.tabs[name] = tab;
-    const fn = { gerencia: () => this.mGerencia(), equipe: () => this.mEquipe(), metas: () => this.mMetas(), menu: () => this.mMenu(), social: () => mSocial(this) }[name];
+    const fn = { gerencia: () => this.mGerencia(), equipe: () => this.mEquipe(), metas: () => this.mMetas(), menu: () => this.mMenu(), social: () => mSocial(this), pedido: () => this.mPedido() }[name];
     this.showModal(fn); this.modalName = name;
   }
   tabBar(name, list) {
@@ -1005,6 +1012,48 @@ export class UI {
         ...Object.entries(PG.PROJETOS).map(cardP)];
     }
     return h('div', {}, topoModal('Metas', 'target', 'metas'), bar, ...body.filter(Boolean));
+  }
+  // 1.8.7b: família do animal (casal, gestação, mãe, fase de crescimento)
+  familiaCard(a, S, g) {
+    const s = this.s; if (!S) return null;
+    const G = FIL.gestacao(s, a), par = FIL.parceiro(s, a), mae = a.mae ? s.animals.find(b => b.id === a.mae) : null, fil = s.animals.filter(b => b.mae === a.id && FIL.ehFilhote(S, b));
+    if (!G && !par && !mae && !fil.length && !FIL.ehFilhote(S, a)) return null;
+    const lin = [];
+    if (G) lin.push(barraIc('coracao', `Gestação · faltam ${G.faltam < 1 ? 'menos de 1 dia' : Math.ceil(G.faltam) + ' dias'}`, G.pct, '#d6587a', pct(G.pct)));
+    if (FIL.ehFilhote(S, a)) { const ad = FIL.adultoDe(S, a); lin.push(barraIc('mamadeira', `${FIL.FASE_NOME[FIL.faseDe(S, a)]} · adulto em ${Math.max(1, Math.ceil(ad - a.age))} dia${Math.ceil(ad - a.age) > 1 ? 's' : ''}`, Math.min(1, a.age / ad), '#6bb04a', pct(Math.min(1, a.age / ad)))); }
+    const nomes = [];
+    if (par) nomes.push(h('span', { class: 'pill' }, icon('coracao', 14), (G ? 'Pai: ' : 'Casal com ') + par.name));
+    if (mae) nomes.push(h('span', { class: 'pill' }, icon('femea', 14), 'Mãe: ' + mae.name));
+    if (fil.length) nomes.push(h('span', { class: 'pill bom' }, icon('mamadeira', 14), `${fil.length} filhote${fil.length > 1 ? 's' : ''}: ${fil.map(b => b.name).join(', ')}`));
+    return fig('familia', h('b', { class: 'conf-ic' }, icon('coracao', 20), 'Família'), ...lin, nomes.length ? h('div', { class: 'pills', style: 'margin-top:4px' }, ...nomes) : null);
+  }
+  // 1.8.7b: "Permitir filhotes" e situação da família no recinto
+  filhotesCard(hb) {
+    const s = this.s, C = content(s), sps = [...new Set(s.animals.filter(a => a.hab === hb.id).map(a => a.sp))];
+    const gest = s.animals.filter(a => a.hab === hb.id && a.gest).length, bebes = s.animals.filter(a => a.hab === hb.id && FIL.ehFilhote(C.species[a.sp], a)).length;
+    const lot = sps.filter(sp => FIL.vagasGrupo(s, hb, sp) <= 0).map(sp => C.species[sp].nome.toLowerCase());
+    const casal = sps.some(sp => { const S = C.species[sp], g = FIL.aptos(s, hb, sp, S); return g.some(a => a.sex === 'M') && g.some(a => a.sex === 'F'); });
+    const on = FIL.permite(hb);
+    const msg = !on ? 'Desligado: nenhuma gestação nova neste recinto (as que começaram terminam).' : lot.length ? `Lotado de ${lot.join(' e ')}: amplie o recinto ou doe um animal para nascerem filhotes.` : casal ? 'Casal bem cuidado (bem-estar acima de 70%) pode ter filhote.' : 'Precisa de um macho e uma fêmea adultos da mesma espécie.';
+    return fig('filhotes', h('div', { class: 'top' }, h('b', { class: 'conf-ic' }, icon('mamadeira', 20), 'Filhotes'), h('span', { class: 'pills' }, gest ? pill('coracao', `${gest} grávida${gest > 1 ? 's' : ''}`, 'bom') : null, bebes ? pill('mamadeira', `${bebes} filhote${bebes > 1 ? 's' : ''}`, 'bom') : null)),
+      h('div', { class: 'muted', style: 'margin:4px 0' }, msg),
+      h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon('coracao', 18), 'Permitir filhotes'), h('button', { class: 'btn sm ' + (on ? '' : 'sec'), onclick: () => { hb.filhotes = !on; this.toast(hb.filhotes ? 'Filhotes permitidos neste recinto.' : 'Sem filhotes novos neste recinto.', 'info'); this.renderSheet(); } }, on ? 'Ligado' : 'Desligado')));
+  }
+  // 1.8.7b: pedido de doação ou resgate (abre sozinho quando chega e pelo botão "pedido")
+  mPedido() {
+    const s = this.s, C = content(s), L = PED.pendentes(s);
+    if (!L.length) return h('div', {}, topoModal('Pedidos', 'caixa', 'metas'), vazio('caixa', 'Nenhum pedido agora', 'De vez em quando outros zoos oferecem animais e chegam animais resgatados. Fique de olho!'));
+    const card = p => { const S = C.species[p.sp], hb = s.habitats.find(x => x.id === p.hab), imp = PED.impedimento(s, p), resg = p.tipo === 'resgate', faltam = Math.max(0, p.expira - s.clock.min);
+      const pts = Math.round((resg ? PED.PEDIDOS.consResgate : PED.PEDIDOS.consRecebe) * PG.pesoAmeaca(s, p.sp));
+      return fig('pedido ' + p.tipo, h('div', { class: 'ftopo' }, polaroid(ret(s, p.sp, p.sex, 84), resg ? 'Resgate' : 'Doação', resg ? 3 : -3),
+          h('div', { class: 'info' }, placa(S?.nome || p.sp, null, 'animal'), fita(resg ? '#3d8f9e' : '#5c9a3f', icon(p.sex === 'M' ? 'macho' : 'femea', 16), `${p.sex === 'M' ? 'macho' : 'fêmea'} · ${resg ? 'resgate' : 'doação'}`),
+            h('div', { class: 'muted' }, resg ? `${p.de.charAt(0).toUpperCase() + p.de.slice(1)} encontrou este animal machucado. Ele fica uns dias na clínica e depois vai para o ${hb?.name || 'recinto'}.` : `O ${p.de} quer doar este animal de graça. Ele vem de caminhão para o ${hb?.name || 'recinto'}.`))),
+        h('div', { class: 'pills' }, pill('folha', `+${pts} de conservação`, 'bom'), pill('coin', 'grátis', 'sol'), pill('relogio', `responda em ${Math.floor(faltam / 60)} h`)),
+        imp ? dica('warn', 'Ainda não dá', h('div', { class: 'muted' }, imp)) : null,
+        h('div', { style: 'display:flex;gap:6px;margin-top:8px' }, bt('ok', 'Aceitar', () => { const r = PED.aceitar(s, p.id); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) sound.cash(); if (!PED.pendentes(s).length) this.closeModal(); else this.renderModal(); }, '', !!imp, { style: 'flex:1' }),
+          bt('x', 'Recusar', () => { PED.recusar(s, p.id); if (!PED.pendentes(s).length) this.closeModal(); else this.renderModal(); }, 'sec', false, { style: 'flex:1' }))); };
+    return h('div', {}, topoModal(L.length > 1 ? `${L.length} pedidos` : L[0].tipo === 'resgate' ? 'Pedido de resgate' : 'Pedido de doação', L[0].tipo === 'resgate' ? 'clinica' : 'caixa', 'metas'), ...L.map(card),
+      h('div', { class: 'muted', style: 'text-align:center;margin-top:6px' }, 'Com o app fechado, o subgerente aceita o que couber.'));
   }
   // 1.8.7: retrato com cadeado (espécie trancada) e o quadrinho "como liberar" na gaveta de construção
   retLock(sp, size) { const lk = !PG.liberada(this.s, sp); return h('span', { class: 'lockret' + (lk ? ' on' : '') }, mini(this.s, sp, size), lk ? h('i', {}, icon('cadeado', Math.round(size * 0.45))) : null); }

@@ -26,7 +26,7 @@ function parque(tranquilo = false) {
   pronto(s); return s;
 }
 ok(process.env.ZOO_LIBERA !== '1', 'rodando sem o modo de teste (espécies trancadas valem)');
-ok(SCHEMA === 14 && typeof MIGRATIONS[13] === 'function', 'save 14 com migração 13 → 14');
+ok(SCHEMA >= 14 && typeof MIGRATIONS[13] === 'function', 'save 14 (ou mais novo) com migração 13 → 14');
 
 // ---------- espécies trancadas ----------
 { const s = newGame(now); s.money = 1e6; s.obraGratis = true; s.areaLevel = 2;
@@ -80,7 +80,7 @@ ok(SCHEMA === 14 && typeof MIGRATIONS[13] === 'function', 'save 14 com migraçã
   simulateAbstract(s, 30 * 1440, { now }); const M2 = s.fin.meses[s.fin.meses.length - 1];
   // médio: os gastos novos comem uma parte boa do lucro, sem quebrar um zoo cuidado
   const novos = M2.parque + M2.encargos + M2.impostos, lucroAntes = M2.saldo + novos;
-  console.log('  mês 2:', { rec: Math.round(M2.receitas), saldo: Math.round(M2.saldo), novos: Math.round(novos), parte: (novos / lucroAntes).toFixed(2) });
+  console.log('  mês 2:', { rec: Math.round(M2.receitas), saldo: Math.round(M2.saldo), novos: Math.round(novos), parte: (novos / lucroAntes).toFixed(2), consumo: Math.round(M2.consumo), cat: Object.fromEntries(Object.entries(M2.cat).filter(([, v]) => v > 1).map(([k, v]) => [k, Math.round(v)])), animais: s.animals.length });
   ok(novos / lucroAntes > 0.25 && novos / lucroAntes < 0.65, `nível médio: gastos novos = ${Math.round(novos / lucroAntes * 100)}% do lucro do mês`);
   ok(M2.saldo > 0, 'zoo bem cuidado continua no azul');
   ok(M2.consumo < M2.fixos && !(M2.cat.salarios > 1) && !(M2.cat.impostos > 1), `2º mês sem contar duas vezes o fechamento anterior (consumo R$ ${Math.round(M2.consumo)})`);
@@ -122,7 +122,7 @@ ok(SCHEMA === 14 && typeof MIGRATIONS[13] === 'function', 'save 14 com migraçã
 }
 
 // ---------- metas novas e desafios sem fim ----------
-{ ok(METAS.length === 16 && ['pesq1', 'lib1', 'reforma1', 'azul'].every(id => METAS.some(m => m.id === id)), '4 metas fixas novas (16 no total)');
+{ ok(METAS.length >= 16 && ['pesq1', 'lib1', 'reforma1', 'azul'].every(id => METAS.some(m => m.id === id)), '4 metas fixas novas (16 ou mais no total)');
   const s = parque(); for (const m of METAS) s.metas[m.id] = 1; PG.checkDesafios(s, METAS);
   const D = s.prog.des; ok(D.liberado && D.ativos.length === 3 && new Set(D.ativos.map(a => a.tipo)).size === 3, `metas cumpridas: 3 desafios diferentes (${D.ativos.map(a => a.tipo).join(', ')})`);
   ok(D.ativos.every(g => !PG.cumprido(s, g) && g.din > 0 && g.nome && g.desc), 'desafio nunca nasce pronto e tem prêmio');
@@ -173,10 +173,10 @@ ok(SCHEMA === 14 && typeof MIGRATIONS[13] === 'function', 'save 14 com migraçã
 { const txt = JSON.stringify([PG.PROJETOS, CHANGELOG[0]]) + rd('../src/sim/progresso.js') + rd('../src/sim/gastos.js');
   ok(!/\b(merda|porra|caralho|idiota|burro)\b/i.test(txt), 'textos novos sem palavrão');
   ok(['calculadora', 'martelo', 'nivel', 'cadeado', 'lupa', 'folha'].every(k => ICON_NAMES.includes(k)), 'ícones novos desenhados (calculadora, martelo, nível)'); }
-const vnum = v => v.replace(/[a-z]$/, '').split('.').map(Number);
+const vnum = v => String(v).split('.').map(p => { const m = /^(\d+)([a-z]?)$/.exec(p); return m ? +m[1] + (m[2] ? (m[2].charCodeAt(0) - 96) / 100 : 0) : 0; });
 const cmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 ok(cmp('1.8.7', '1.8.6') > 0 && cmp('1.8.7', '1.9') < 0, 'versão: 1.8.6 < 1.8.7 < 1.9');
 const v = JSON.parse(rd('../public/version.json')), sw = rd('../public/sw.js'), pk = JSON.parse(rd('../package.json'));
-ok(APP_VERSION === '1.8.7' && CHANGELOG[0].versao === '1.8.7' && CHANGELOG[0].itens.length >= 6, 'versão 1.8.7 com novidades');
-ok(v.versao === APP_VERSION && sw.includes(`zoo-${APP_VERSION}`) && pk.version === APP_VERSION && pk.scripts.test.includes('v187.test.js') && !/ZOO_LIBERA=1 node tests\/v187/.test(pk.scripts.test), 'version.json, cache, package.json e npm test na 1.8.7 (v187 sem o modo de teste)');
+ok(cmp(APP_VERSION, '1.8.7') >= 0 && CHANGELOG.find(c => c.versao === '1.8.7')?.itens.length >= 6, 'versão 1.8.7 (ou mais nova) com novidades da 1.8.7');
+ok(v.versao === APP_VERSION && sw.includes(`zoo-${APP_VERSION}`) && pk.version === APP_VERSION && pk.scripts.test.includes('v187.test.js') && !/ZOO_LIBERA=1 node tests\/v187/.test(pk.scripts.test), 'version.json, cache, package.json e npm test na mesma versão (v187 sem o modo de teste)');
 console.log(`\n${n - fails}/${n} verificações`); if (fails) { console.log(`${fails} FALHARAM`); process.exit(1); }

@@ -13,8 +13,9 @@ import { prepSocial, novoSocial, socialTick, socialDia, noticia } from './social
 import { prepara, carreiraHora, carreiraDia, querSair, magoa, EXP_DIAS, DIA } from './carreira.js';
 import { gastosDia, manutParque, encargosDia, impostoDe, receitaTributavel, reajusteAnual, prepCond } from './gastos.js';
 import { novoProg, progressoDia, progressoMes, checkDesafios, temProjeto, prog } from './progresso.js';
+import { pedidosDia } from './pedidos.js';
 
-export const SCHEMA = 14;
+export const SCHEMA = 15;
 export const SPEEDS = [0, 1, 2, 3]; // multiplicador da velocidade normal
 export const MES = 30;
 // segundos de jogo por segundo real na velocidade normal (depende da hora: dia devagar, noite rápida)
@@ -34,7 +35,7 @@ export function newGame(now = Date.now(), opts = {}) {
     candidates: [], hiring: { nextAt: now + H2 },
     alerts: [], metas: {}, settings: { ...DEFAULT_SETTINGS(), tranquilo: !!opts.tranquilo, fugas: !opts.tranquilo },
     stats: { today: blankDay(), history: [], rep: { animais: 0.3, sustent: 0.6, educacao: 0, experiencia: 0.5, total: 0.35 }, sat: 0.6, visitantesHoje: 0, visitorsIn: 0, mortes: 0, feridos: 0 },
-    rua: { proxOnibus: 0 }, social: novoSocial((now % 2147483647) ^ 0x2545f491), log: [], acc: { hour: 0, q: 0, arr: 0 }, fin: { pendente: { salarios: 0, manutencao: 0, parque: 0, encargos: 0 }, meses: [], novo: null }, prog: novoProg(),
+    rua: { proxOnibus: 0 }, social: novoSocial((now % 2147483647) ^ 0x2545f491), log: [], acc: { hour: 0, q: 0, arr: 0 }, fin: { pendente: { salarios: 0, manutencao: 0, parque: 0, encargos: 0 }, meses: [], novo: null }, prog: novoProg(), pedidos: { lista: [], prox: 7, seq: 0, novo: null, feitos: 0 }, // 1.8.7b
   };
   // layout inicial: entrada ao sul e caminhos principais
   s.facilities.push({ id: uid(s), type: 'entrada', tx: 35, ty: 51, pack: 'base' });
@@ -146,6 +147,7 @@ function dayTick(s) {
   for (const f of s.facilities) s.fin.pendente.manutencao += C.facilities[f.type]?.manut || 0;
   gastosDia(s, s._ctx); // 1.8.7: manutenção do parque, encargos e desgaste dos prédios
   dailyAnimals(s);
+  pedidosDia(s, s._ctx); // 1.8.7b: pedidos de doação e resgate
   for (const st of [...s.staff]) if (st.sat < 0.25 && rnd(s) < 0.3) { fireById(s, st.id); log(s, `${st.name} pediu demissão (insatisfação).`, 'ruim'); noticia(s, 'demissao', { nome: st.name, role: st.role, motivo: 'Pediu para sair: estava insatisfeito(a).' }); }
   // 1.8: aumento recusado 2 vezes e satisfação baixa: pode pedir demissão
   for (const st of [...s.staff]) if (querSair(s, st) && rnd(s) < 0.15) { fireById(s, st.id); log(s, `${st.name} pediu demissão (aumento recusado).`, 'ruim'); noticia(s, 'demissao', { nome: st.name, role: st.role, motivo: 'Pediu para sair depois de ter o aumento recusado.' }); }
@@ -233,6 +235,9 @@ export const METAS = [
   { id: 'pesq1', nome: 'Primeira descoberta', desc: 'Conclua um projeto de pesquisa (Metas > Pesquisa).', premio: 4000, ok: s => Object.keys(s.prog?.proj || {}).length >= 1 },
   { id: 'lib1', nome: 'Espécie nova', desc: 'Libere uma espécie trancada (Metas > Espécies).', premio: 6000, ok: s => (s.prog?.nLib || 0) >= 1 },
   { id: 'reforma1', nome: 'Casa nova', desc: 'Reforme um prédio desgastado.', premio: 3000, ok: s => (s.prog?.reformas || 0) >= 1 },
+  // 1.8.7b
+  { id: 'filhote1', nome: 'Família crescendo', desc: 'Tenha um filhote nascido no zoo (casal no mesmo recinto, bem cuidado).', premio: 4000, ok: s => (s.prog?.filhotes || 0) >= 1 },
+  { id: 'resgate1', nome: 'Herói dos animais', desc: 'Aceite um resgate ou doe um animal a outro zoo.', premio: 4000, ok: s => (s.prog?.resgates || 0) + (s.prog?.doados || 0) >= 1 },
   { id: 'azul', nome: 'Mês no azul', desc: 'Feche um mês com saldo positivo, depois dos impostos.', premio: 5000, ok: s => (s.fin?.meses || []).some(m => m.impostos != null && m.saldo > 0) },
 ];
 export function checkMetas(s) {
