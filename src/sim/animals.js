@@ -5,8 +5,9 @@ import { clamp, rnd, pick, uid, log, hourOf } from './util.js';
 import { TILE, HALF, MAP, tileToWorld, worldToTile, waterDepth, idx, inMap, depthAt } from './grid.js';
 import { NOMES_ANIMAIS } from '../content/base.js';
 import { cellSet, walkSet, insideAt, clampInside, randomPoint, routeInside, edges, findEdge, gateEdge, ensureCells } from './habshape.js';
-import { addDirt, recalcClean, atacarFuncionario } from './staff.js';
+import { addDirt, recalcClean, atacarFuncionario, refreshAlerts } from './staff.js';
 import { tickInternado } from './clinica.js';
+import { inquietar } from './imprevistos.js';
 import { DIRV, tocasDe, tocaById, tocaCenter, portaPonto, tocaVagas, tocaLugar, ocupantes } from './tocas.js';
 
 export const SPEED = { leao: 1.6, zebra: 1.5, elefante: 1.1, girafa: 1.3, macaco: 1.4, hipopotamo: 1.0, rinoceronte: 1.2, flamingo: 0.9, gorila: 1.0, tartaruga: 0.25 };
@@ -224,7 +225,8 @@ export function updateAnimals(s, gameMin, ctx) {
     const clean = h ? h.clean : 0.5;
     if (a.hunger > 0.85 || a.thirst > 0.85) a.health -= 0.06 * hrs;
     if (clean < 0.25) a.health -= 0.01 * hrs;
-    if (a.sick) a.health -= 0.02 * hrs; else if (a.welfare > 0.6) a.health += 0.02 * hrs;
+    if (a.sick && a.surto) { if (a.health > 0.35) a.health -= 0.012 * hrs; } // 1.8.7c: a gripe que passa derruba, mas sozinha não mata (sara em ~2,5 dias)
+    else if (a.sick) a.health -= 0.02 * hrs; else if (a.welfare > 0.6) a.health += 0.02 * hrs;
     a.health = clamp(a.health);
     if (s.settings.tranquilo && a.health < 0.08) a.health = 0.08; // Modo Tranquilo: ninguém morre por falta de cuidados
     const target = clamp((1 - suit) * 0.7 + (a.escaped ? 0.6 : 0) + (a.hunger > 0.8 ? 0.15 : 0));
@@ -387,7 +389,7 @@ function behave(s, a, h, S, ctx) {
     ['social', 0.25 + r() * 0.3 + (RT === 'social' ? 0.45 : 0)],
     ['bath', wet && day ? (W.modo === 'anfibio' ? 0.6 + r() * 0.4 : S.filtrador || a.sp === 'flamingo' ? 0.35 + r() * 0.3 : 0.3 + r() * 0.35 + a.thirst * 0.3) + (RT === 'banho' || RT === 'filtrar' ? 0.5 : 0) : 0],
     ['climb', trees.length && day ? 0.45 + r() * 0.45 : 0],
-    ['curioso', J === 'curioso' && gente && !a._curioso ? 0.55 + r() * 0.35 : 0],
+    ['curioso', a.inq ? 1.6 : J === 'curioso' && gente && !a._curioso ? 0.55 + r() * 0.35 : 0], // 1.8.7c: inquieto fica rondando a cerca
   ];
   if (J) for (const o of opts) {
     if (J === 'brincalhao' && (o[0] === 'social' || o[0] === 'wander')) o[1] += 0.3;
@@ -421,7 +423,8 @@ function behave(s, a, h, S, ctx) {
     if (!a.tgt) { a.st = 'idle'; a.stT = 2; }
   }
   else if (c === 'curioso') { // vai até a beira do recinto mais perto de quem está olhando e fica ali um pouco
-    let v = null, dm = 1e9; for (const p of gente) { const d = Math.hypot(p.x - a.x, p.z - a.z); if (d < dm && d < 30) { dm = d; v = p; } }
+    let v = null, dm = 1e9; for (const p of gente || []) { const d = Math.hypot(p.x - a.x, p.z - a.z); if (d < dm && d < 30) { dm = d; v = p; } }
+    if (a.inq) { const g = edgePoint(s, h, { x: a.x + (r() - 0.5) * 12, z: a.z + (r() - 0.5) * 12 }, true); v = g.outer; } // 1.8.7c: anda de um lado para o outro junto da cerca
     if (v) { a.st = 'walk'; go(s, h, a, clampInside(h, { x: v.x, z: v.z }, 0.9)); a._curioso = s.clock.min + 25; if (!a.tgt) { a.st = 'idle'; a.stT = 6 + r() * 4; } }
     else { a.st = 'idle'; a.stT = 3; }
   }
@@ -683,7 +686,8 @@ export function hourlyAnimals(s) {
     let p = 0.0003 * weak * hp * (0.5 + a.stress * 2);
     if (h.gateOpen) p += 0.08; // o AO VIVO é um "fantasma": a visita do jogador não abre o portão de verdade
     p += 0.06 * (h.breaches?.length || 0);
-    if (rnd(s) < p) startEscape(s, a, h, S, F);
+    // 1.8.7c: portão aberto ou cerca rompida = foge na hora (já há alerta); senão o animal fica inquieto antes e o jogo diz o motivo
+    if (rnd(s) < p) { if (h.gateOpen || h.breaches?.length) startEscape(s, a, h, S, F); else inquietar(s, a, h); }
   }
 }
 
@@ -716,13 +720,13 @@ export function startEscape(s, a, h, S, F) {
     else mode = tr.forca >= 4 ? 'derrubar' : 'pular';
     pts = mode === 'nadar' ? [e.inner, e.outer] : [e.inner];
   }
-  a.escaped = true; a.st = 'fugindo'; a.tgt = null;
+  a.escaped = true; a.inq = null; a.st = 'fugindo'; a.tgt = null;
   a.escaping = { mode, pts, i: 0, t: 0, side: e?.side, k: e?.k, out: e?.outer, cy0: a.cy || 0 };
   a.tree = null; a.hop = null; a.toca = null; a.preso = false; a.guard = false;
   const verbo = { portao: 'saiu pelo portão aberto', brecha: 'saiu pela brecha na cerca', nadar: 'atravessou o fosso a nado', derrubar: 'derrubou um trecho da cerca', pular: tr.escala ? 'escalou a cerca' : 'pulou a cerca', galho: 'pulou de um galho por cima da cerca' }[mode];
-  log(s, `Fuga! ${a.name} (${S.nome}) ${verbo} do ${h.name}.`, 'perigo');
+  log(s, `Fuga! ${a.name} (${S.nome}) ${verbo} do ${h.name}.`, 'perigo', true);
   noticia(s, 'fuga', { nome: a.name, sp: a.sp, recinto: h.name });
-  if (s._ctx?.abstract) finishEscapeNow(s, a, h);
+  if (s._ctx?.abstract) finishEscapeNow(s, a, h); else refreshAlerts(s); // 1.8.7c: o rádio avisa na hora (antes esperava até 15 min de jogo)
 }
 export function breachPoint(h, br) {
   const e = findEdge(h, br.side, br.k) || edges(h)[0], i = edgeInfo(h, e);
@@ -769,7 +773,7 @@ export function dailyAnimals(s) {
     const h = habById(s, a.hab); if (!h) continue;
     if (!a.sick) {
       const p = 0.03 * (1.6 - a.welfare) * (1.6 - h.clean) * (h.checkupDay === day - 1 || h.checkupDay === day ? 0.5 : 1) * (s.prog?.proj?.vacinas ? 0.7 : 1); // 1.8.7: Vacinas
-      if (rnd(s) < p) { a.sick = true; log(s, `${a.name} (${S.nome}) ficou doente.`, 'ruim'); }
+      if (rnd(s) < p) { a.sick = true; log(s, `${a.name} (${S.nome}) ficou doente.`, 'ruim', true); }
     }
   }
   filhotesDia(s); // 1.8.7b: casal, gestação e nascimento (filhotes.js)

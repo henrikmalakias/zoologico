@@ -6,6 +6,7 @@ import { sortearOrigem, rotaChegada, fatorChegada, PCT_FAMILIA } from './rua.js'
 import { viveu, viuCena, papo } from './social.js';
 import { ganhaXp } from './carreira.js';
 import { penalDesgaste } from './gastos.js';
+import { objetivoEspecial, chegouEspecial, especialSaiu } from './imprevistos.js';
 
 // ---------- 1.8.6: visitantes com jeito próprio, filas de verdade, cenas dos animais e conversa com a equipe ----------
 // perfil: curioso (vê mais recintos e demora olhando), comilão (fome mais rápida), apressado (fica menos e tem menos paciência),
@@ -127,6 +128,7 @@ function routeTo(s, v, tx, ty) {
 }
 
 function chooseGoal(s, v) {
+  if (v.esp) return objetivoEspecial(s, v, (tx, ty) => routeTo(s, v, tx, ty)); // 1.8.7c: fiscal, VIP e crítico têm roteiro próprio
   const C = content(s), F = t => s.facilities.filter(f => papel(C, f.type) === t && !f.reforma);
   const go = (type, fac) => { const t = accessTile(s, fac); if (t && routeTo(s, v, t[0], t[1])) { v.goal = { type, id: fac.id }; return true; } return false; };
   const nearest = list => list.sort((a, b) => dist(v, tileToWorld(a.tx, a.ty)) - dist(v, tileToWorld(b.tx, b.ty)));
@@ -172,6 +174,7 @@ function chooseGoal(s, v) {
 function applyGoal(s, v) {
   const C = content(s), g = v.goal; v.goal = null;
   if (!g) return;
+  if (g.type === 'esp') return chegouEspecial(s, v);
   const f = g.id && s.facilities.find(x => x.id === g.id);
   if (f && penalDesgaste(f) > 0 && ['food', 'wc', 'loja'].includes(g.type)) { v.sat -= penalDesgaste(f); viveu(s, 'velho'); if (!v.queixa) v.queixa = 'velho'; } // 1.8.7: prédio velho
   if (g.type === 'food' && f) { const D = C.facilities[f.type] || C.facilities.lanchonete; earn(s, 'lanches', D.venda - D.custoVenda); v.hunger = 0; v.sat += 0.05; v.trash = true;
@@ -233,7 +236,7 @@ export function updateVisitors(s, gameMin, ctx) {
         const p = v.route[0], dx = p.x - v.x, dz = p.z - v.z, d = Math.hypot(dx, dz);
         if (d <= left) { v.x = p.x; v.z = p.z; left -= d; v.route.shift(); } else { v.x += (dx / d) * left; v.z += (dz / d) * left; v.rot = Math.atan2(dx, dz); left = 0; }
       }
-      if (!v.panic && !v.leaving) { v._chk = (v._chk || 0) - ctx.realDt; if (v._chk <= 0) { v._chk = 0.9 + (i % 5) * 0.12; if (olharCena(s, v) || conversar(s, v, ctx)) continue; } }
+      if (!v.panic && !v.leaving) { v._chk = (v._chk || 0) - ctx.realDt; if (v._chk <= 0) { v._chk = 0.9 + (i % 5) * 0.12; if (!v.esp && (olharCena(s, v) || conversar(s, v, ctx))) continue; } }
       if (!v.route.length && v.goal) {
         if (SERV[v.goal.type] && entraFila(s, v, filas)) continue;
         v.useT = v.goal.type === 'exit' ? 0 : v.goal.type === 'wander' ? 1 : (3 + rnd(s) * 3) * (v.goal.type === 'view' && v.perfil === 'curioso' ? 1.6 : 1);
@@ -241,12 +244,12 @@ export function updateVisitors(s, gameMin, ctx) {
       continue;
     }
     if (v.useT > 0) { v.useT -= ctx.realDt * ctx.moveMul; continue; }
-    if (v.goal?.type === 'exit') { recordSat(s, v.sat); v.goal = null; if (!v.origem) { s.visitors.splice(i, 1); continue; } v.saindo = true; v.rua = rotaChegada(s, v).reverse().map(q => ({ x: q.x + v.off.x * 0.6, z: q.z + v.off.z * 0.3 })); continue; }
+    if (v.goal?.type === 'exit') { recordSat(s, v.sat); v.goal = null; if (v.esp) especialSaiu(s, v); if (!v.origem) { s.visitors.splice(i, 1); continue; } v.saindo = true; v.rua = rotaChegada(s, v).reverse().map(q => ({ x: q.x + v.off.x * 0.6, z: q.z + v.off.z * 0.3 })); continue; }
     if (v.goal) applyGoal(s, v);
     chooseGoal(s, v);
   }
   s.vstock = (s.vstock || []).filter(t => t > s.clock.min); if (!isOpen(s)) s.vstock.length = 0;
-  s.stats.visitorsIn = s.visitors.length + s.vstock.length + (s._fila?.length || 0); // o contador inclui quem não é desenhado (e quem espera o ônibus)
+  s.stats.visitorsIn = s.visitors.reduce((n, v) => n + (v.esp ? 0 : 1), 0) + s.vstock.length + (s._fila?.length || 0); // o contador inclui quem não é desenhado (e quem espera o ônibus)
 }
 
 // ---------- 1.8.6: filas ----------

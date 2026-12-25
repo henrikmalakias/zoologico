@@ -8,9 +8,13 @@ import { tocaById } from './tocas.js';
 import { tratamento, internar, portaClinica, isClinica } from './clinica.js';
 import { insideAt } from './habshape.js';
 import { velNivel, ganhaXp, gerentePedidos } from './carreira.js';
+import { curou, acalmar, MOTIVOS, contagioso, podeQuarentena } from './imprevistos.js';
 import { emServico, deTurno, pausaDevida, centroPara, portaCentro, pontoOnibus, chamar as chamarExtra, pagarExtra, vaiParaRua, DESCANSO, TURNOS, turnoDe } from './turnos.js';
 
-export const ALERT_ROLES = { doenca: ['veterinario'], fome: ['tratador'], cerca: ['seguranca'], brecha: ['seguranca'], portao: ['seguranca', 'tratador'], fuga: ['seguranca', 'veterinario'], ferido: ['seguranca'] };
+export const ALERT_ROLES = { doenca: ['veterinario'], fome: ['tratador'], cerca: ['seguranca'], brecha: ['seguranca'], portao: ['seguranca', 'tratador'], fuga: ['seguranca', 'veterinario'], ferido: ['seguranca'], inquieto: ['seguranca'] };
+// 1.8.7c: animal inquieto — o serviço e quem faz dependem do motivo (fome, cerca gasta, estresse...)
+const motivoDoAlerta = (s, a) => MOTIVOS[s.animals.find(x => x.id === a.target)?.inq?.m] || MOTIVOS.curioso;
+export const rolesDoAlerta = (s, a) => (a.type === 'inquieto' ? motivoDoAlerta(s, a).roles : ALERT_ROLES[a.type]);
 export const TRANSFER_ROLES = ['tratador', 'seguranca', 'veterinario'];
 export const ALERT_INFO = {
   doenca: { nome: 'Animal doente', sev: 2, desc: 'Precisa de um veterinário.' },
@@ -20,6 +24,7 @@ export const ALERT_INFO = {
   portao: { nome: 'Portão aberto', sev: 3, desc: 'Alguém deixou o portão aberto. Fuga iminente!' },
   fuga: { nome: 'Animal fugiu', sev: 4, desc: 'Recapture o animal. Visitantes estão em pânico.' },
   ferido: { nome: 'Funcionário ferido', sev: 2, desc: 'Um animal atacou um funcionário dentro do recinto. Ele está afastado por 1 dia de jogo (o salário continua). Envie um segurança para conferir o recinto.' },
+  inquieto: { nome: 'Animal inquieto', sev: 3, desc: 'Está rondando a cerca e pode fugir. Resolva o motivo a tempo e ele se acalma.' },
 };
 const TASK_NOME = { feed: 'Alimentando', water: 'Repondo água', clean: 'Limpando fezes e restos de comida', treat: 'Tratando animal', checkup: 'Checagem', wc: 'Limpando banheiro', litter: 'Recolhendo lixo', repair: 'Consertando cerca', close: 'Fechando portão', recapture: 'Recapturando', transfer: 'Transferindo animal', patrol: 'Ronda', sedar: 'Sedando animais perigosos', ferido: 'Afastado (ferido)', rest: 'Descansando', idle: 'Livre', pausa: 'Intervalo', casa: 'Fim do turno: indo para casa' };
 const REC_FASE = { travel: 'indo até o animal', sedate: 'aplicando dardo tranquilizante', load: 'colocando no veículo', return: 'levando de volta', release: 'soltando no habitat' };
@@ -27,7 +32,7 @@ const PRE_FASE = { recolher: 'chamando os animais perigosos para as tocas', espe
 export const taskName = t => {
   if (!t) return 'Livre';
   if (t.type === 'pausa') return 'Intervalo: ' + (t.nome || 'pausa');
-  const n = t.type === 'treat' ? (t.modo === 'internar' ? 'Internando animal' : 'Remédio por dardo') : (TASK_NOME[t.type] || t.type);
+  const n = t.type === 'treat' ? (t.modo === 'internar' ? (t.quar ? 'Levando à quarentena' : 'Internando animal') : 'Remédio por dardo') : (TASK_NOME[t.type] || t.type);
   if (PRE_FASE[t.phase]) return n + ': ' + PRE_FASE[t.phase];
   if (t.pre && t.phase === 'travel') return n + ': indo até o portão';
   if ((t.type === 'recapture' || t.type === 'transfer' || t.modo === 'internar') && REC_FASE[t.phase]) return n + ': ' + (t.type === 'transfer' && t.phase === 'return' ? 'levando ao novo habitat' : t.modo === 'internar' && t.phase === 'return' ? 'levando à clínica' : t.modo === 'internar' && t.phase === 'release' ? 'internando' : REC_FASE[t.phase]);
@@ -87,7 +92,7 @@ export function startTask(s, st, type, target, alertId = null, opts = {}) {
     else { const e = s.facilities.find(f => f.type === 'entrada'); if (e) { const p = tileToWorld(e.tx, e.ty - 2); dest = { hab: 0, x: p.x + (rnd(s) - 0.5) * 4, z: p.z + (rnd(s) - 0.5) * 2 }; } }
   }
   if (type === 'treat') {
-    const a = s.animals.find(a => a.id === target), T = tratamento(s, a, opts.clinica); if (!T.ok) return false;
+    const a = s.animals.find(a => a.id === target), T = tratamento(s, a, opts.clinica, opts.quarentena); if (!T.ok) return false;
     modo = T.modo; if (modo === 'internar') { clinica = T.clinica.id; dest = { hab: a.hab, x: a.x, z: a.z }; }
   }
   let work = WORK[type];
@@ -96,7 +101,7 @@ export function startTask(s, st, type, target, alertId = null, opts = {}) {
   if (type === 'recapture') { const a = s.animals.find(a => a.id === target); const S = a && content(s).species[a.sp]; if (S?.tracos.perigoso) work = 40; }
   const d = dist(st, dest);
   st.task = { type, target, alertId, phase: 'travel', dest, work, work0: work, travelLeft: (d * 1.25) / 3.5 + (st.inHab ? 2 : 0), route: null };
-  if (modo) { st.task.modo = modo; if (clinica) st.task.clinica = clinica; }
+  if (modo) { st.task.modo = modo; if (clinica) st.task.clinica = clinica; if (opts.quarentena && modo === 'internar') st.task.quar = 1; }
   if (centro) st.task.centro = centro;
   if (type === 'pausa') { st.task.nome = opts.nome; st.task.pi = opts.i; }
   if (levaAnimal(st.task)) { const a = s.animals.find(a => a.id === target); const SA = a && content(s).species[a.sp]; st.task.vehKind = a && (['elefante', 'girafa', 'hipopotamo', 'rinoceronte'].includes(a.sp) || SA?.caminhao || (SA?.raio ?? 0) >= 0.9) ? 'caminhao' : 'jipe'; if (d > 12) { st.veh = st.task.vehKind; st.task.travelLeft = (d * 1.25) / 10; } }
@@ -180,18 +185,19 @@ function cancelTask(s, st) {
 export function dispatch(s, alertId, staffId, by = 'você', opts = {}) {
   const a = s.alerts.find(a => a.id === alertId), st = s.staff.find(x => x.id === staffId);
   if (!a || !st || st.ferido) return false;
-  const type = { doenca: 'treat', fome: 'feed', cerca: 'repair', brecha: 'repair', portao: 'close', fuga: 'recapture', ferido: 'patrol' }[a.type];
-  if (!type || !destFor(s, type, a.target)) return false; // sem destino: não cancela o que a pessoa já fazia
-  if (type === 'treat' && !tratamento(s, s.animals.find(x => x.id === a.target), opts.clinica).ok) return false; // caso grave sem vaga na clínica
+  const type = a.type === 'inquieto' ? motivoDoAlerta(s, a).tarefa : { doenca: 'treat', fome: 'feed', cerca: 'repair', brecha: 'repair', portao: 'close', fuga: 'recapture', ferido: 'patrol' }[a.type];
+  const target = a.type === 'inquieto' ? s.animals.find(x => x.id === a.target)?.hab : a.target;
+  if (!type || !destFor(s, type, target)) return false; // sem destino: não cancela o que a pessoa já fazia
+  if (type === 'treat' && !tratamento(s, s.animals.find(x => x.id === a.target), opts.clinica, opts.quarentena).ok) return false; // caso grave sem vaga na clínica
   const prev = s.staff.find(x => x.id === a.assigned); if (prev && prev !== st) cancelTask(s, prev);
   cancelTask(s, st);
   chamarExtra(s, st); // 1.7.3: fora do turno = hora extra (quem está em casa vem pela rua)
-  if (!startTask(s, st, type, a.target, a.id, opts)) return false;
+  if (!startTask(s, st, type, target, a.id, opts)) return false;
   a.assigned = st.id; a.by = by;
   return true;
 }
 
-export const ORDER_ROLES = { feed: ['tratador'], water: ['tratador'], clean: ['tratador'], repair: ['seguranca'], close: ['seguranca', 'tratador'], treat: ['veterinario'], checkup: ['veterinario'] };
+export const ORDER_ROLES = { feed: ['tratador'], water: ['tratador'], clean: ['tratador'], repair: ['seguranca'], close: ['seguranca', 'tratador'], treat: ['veterinario'], checkup: ['veterinario'], wc: ['faxineiro'], patrol: ['seguranca'] };
 export function orderTask(s, staffId, type, target) {
   const st = s.staff.find(x => x.id === staffId); if (!st) return { ok: false, msg: 'Funcionário não encontrado.' };
   if (st.ferido) return { ok: false, msg: `${st.name} está ferido(a) e afastado(a).` };
@@ -256,15 +262,15 @@ function completeTask(s, st) {
     case 'feed': if (h) { const n = s.animals.filter(a => a.hab === h.id).length; h.food = 1; spend(s, 'comida', 25 * Math.max(1, n) * foodMul * (s.prog?.proj?.racao ? 0.85 : 1)); gateSlip(s, st, h); } break;
     case 'water': if (h) { h.waterLvl = 1; gateSlip(s, st, h); } break;
     case 'clean': if (h) { h.dirt = []; recalcClean(s, h); gateSlip(s, st, h); } break;
-    case 'checkup': if (h) { h.checkupDay = Math.floor(s.clock.min / 1440); for (const a of s.animals) if (a.hab === h.id) a.health = clamp(a.health + 0.03); } break;
+    case 'checkup': if (h) { h.checkupDay = Math.floor(s.clock.min / 1440); for (const a of s.animals) if (a.hab === h.id) a.health = clamp(a.health + 0.03); acalmar(s, h, 'checkup'); } break;
     case 'treat': { const a = s.animals.find(a => a.id === t.target);
-      if (t.modo === 'internar') { const f = s.facilities.find(f => f.id === t.clinica); if (a && f) internar(s, a, f); else if (a) { a.carriedBy = 0; a.sedated = false; } st.veh = null; break; }
-      if (a) { a.sick = false; a.health = clamp(a.health + 0.35); spend(s, 'comida', 150); log(s, `${st.name} aplicou o remédio por dardo em ${a.name}, de fora da cerca.`, 'bom'); } break; }
+      if (t.modo === 'internar') { const f = s.facilities.find(f => f.id === t.clinica); if (a && f) internar(s, a, f, !!t.quar); else if (a) { a.carriedBy = 0; a.sedated = false; } st.veh = null; break; }
+      if (a) { a.sick = false; curou(s, a, false); a.health = clamp(a.health + 0.35); spend(s, 'comida', 150); log(s, `${st.name} aplicou o remédio por dardo em ${a.name}, de fora da cerca.`, 'bom'); } break; }
     case 'wc': { const f = s.facilities.find(f => f.id === t.target); if (f) f.dirty = 0; break; }
     case 'litter': delete s.litter[t.target]; break;
     case 'repair': if (h) { h.fenceHp = 1; h.breaches = []; spend(s, 'manutencao', C.fences[h.fence].custo * perimeter(h) * 0.15); if (t.alertId) log(s, `${st.name} consertou a cerca do ${h.name}.`, 'bom'); } break;
     case 'close': if (h) { h.gateOpen = false; log(s, `${st.name} fechou o portão do ${h.name}.`, 'bom'); } break;
-    case 'patrol': if (h && t.alertId && h.feridoRisco) { h.feridoRisco = 0; log(s, `${st.name} conferiu o ${h.name} depois do ataque. Tudo sob controle.`, 'bom'); } if (h && h.fenceHp < 0.7) startTask(s, st, 'repair', h.id); break;
+    case 'patrol': acalmar(s, h, 'patrol'); if (h && t.alertId && h.feridoRisco) { h.feridoRisco = 0; log(s, `${st.name} conferiu o ${h.name} depois do ataque. Tudo sob controle.`, 'bom'); } if (h && h.fenceHp < 0.7) startTask(s, st, 'repair', h.id); break;
     case 'transfer': { const a = s.animals.find(a => a.id === t.target); const hh = habById(s, t.destHab);
       if (a && hh) { const from = habById(s, a.hab); const p = tileToWorld(hh.gateIn[0], hh.gateIn[1]); Object.assign(a, { hab: hh.id, sedated: false, sedAte: 0, carriedBy: 0, x: p.x, z: p.z, tgt: null, st: 'idle', stT: 2 }); a.stress = clamp(a.stress + 0.15); log(s, `${a.name} foi transferido(a) do ${from?.name || '?'} para o ${hh.name}.`, 'bom'); }
       st.veh = null; break; }
@@ -552,6 +558,7 @@ export function refreshAlerts(s) {
   for (const a of s.animals) {
     if (!content(s).species[a.sp]) continue;
     if (a.sick) want.push(['doenca', a.id]);
+    if (a.inq && !a.escaped) want.push(['inquieto', a.id]);
     if (a.escaped) want.push(['fuga', a.id]);
   }
   for (const h of s.habitats) {
@@ -572,23 +579,23 @@ export function refreshAlerts(s) {
     s.alerts.push({ id: uid(s), type, target, created: s.clock.min, assigned: null, wait: 0 });
     if (s._ctx?.stopOnAlert && !s._ctx.critical) s._ctx.critical = `${ALERT_INFO[type].nome}: ${alertTargetName(s, { type, target })}`;
     const nm = alertTargetName(s, { type, target });
-    log(s, `${ALERT_INFO[type].nome}: ${nm}`, type === 'cerca' || type === 'portao' || type === 'fuga' || type === 'brecha' ? 'perigo' : 'ruim');
+    log(s, `${ALERT_INFO[type].nome}: ${nm}`, type === 'cerca' || type === 'portao' || type === 'fuga' || type === 'brecha' ? 'perigo' : 'ruim', true); // 1.8.7c: quem avisa é o rádio
   }
 }
 export function alertTargetName(s, a) {
-  if (a.type === 'doenca' || a.type === 'fuga') { const x = s.animals.find(b => b.id === a.target); return x ? `${x.name} (${content(s).species[x.sp]?.nome || '?'})` : '?'; }
+  if (a.type === 'doenca' || a.type === 'fuga' || a.type === 'inquieto') { const x = s.animals.find(b => b.id === a.target); return x ? `${x.name} (${content(s).species[x.sp]?.nome || '?'})` : '?'; }
   const h = habById(s, a.target); if (a.type === 'ferido' && h?.feridoNome) return `${h.feridoNome} no ${h.name}`;
   return h?.name || '?';
 }
 export function alertPos(s, a) {
-  if (a.type === 'doenca' || a.type === 'fuga') { const x = s.animals.find(b => b.id === a.target); return x ? { x: x.x, z: x.z } : null; }
+  if (a.type === 'doenca' || a.type === 'fuga' || a.type === 'inquieto') { const x = s.animals.find(b => b.id === a.target); return x ? { x: x.x, z: x.z } : null; }
   const h = habById(s, a.target); if (!h) return null;
   if (a.type === 'brecha' && h.breaches?.length) { const p = breachPoint(h, h.breaches[0]); return p.outer; }
   if (a.type === 'cerca' || a.type === 'portao' || a.type === 'brecha') return tileToWorld(h.gateOut[0], h.gateOut[1]);
   const c = centerCell(h); return tileToWorld(c[0], c[1]);
 }
 export function eligibleStaff(s, a) {
-  const roles = ALERT_ROLES[a.type], p = alertPos(s, a) || { x: 0, z: 0 };
+  const roles = rolesDoAlerta(s, a), p = alertPos(s, a) || { x: 0, z: 0 };
   // 1.7.3: quem está de folga também aparece (hora extra), depois de quem está de turno
   return s.staff.filter(st => roles.includes(st.role) && !st.ferido).map(st => ({ st, d: st.fora ? 999 : dist(st, p), busyAlert: !!st.task?.alertId && st.task.alertId !== a.id, folga: (!emServico(s, st) || st.fora) && !st.extra }))
     .sort((x, y) => (x.busyAlert - y.busyAlert) || (x.folga - y.folga) || (y.st.energy > 0.15) - (x.st.energy > 0.15) || x.d - y.d);
@@ -612,6 +619,9 @@ export function managerTick(s, q) {
     if (!c.length) continue;
     const wrong = (5 - m.attrs.decisao) * 0.06 + (m.traits.includes('confuso') ? 0.2 : 0);
     const i = c.length > 1 && rnd(s) < wrong ? 1 : 0;
-    if (dispatch(s, a.id, c[i].st.id, m.name)) ganhaXp(s, m, 0.2);
+    // 1.8.7c: doença que passa → o subgerente que decide bem usa a Quarentena (se houver vaga)
+    const an = a.type === 'doenca' ? s.animals.find(x => x.id === a.target) : null;
+    const quarentena = !!an && contagioso(s, an) > 0 && podeQuarentena(s, an).ok && rnd(s) < 0.2 * m.attrs.decisao;
+    if (dispatch(s, a.id, c[i].st.id, m.name, quarentena ? { quarentena } : {})) ganhaXp(s, m, 0.2);
   }
 }

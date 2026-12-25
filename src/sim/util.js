@@ -7,10 +7,11 @@ export function rnd(s) {
 }
 export const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
 export const uid = s => ++s.nextId;
-export function log(s, msg, kind = 'info') {
+// radio = true: o rádio da equipe já mostra a mensagem (1.8.7c), então não vira aviso na tela
+export function log(s, msg, kind = 'info', radio = false) {
   s.log.push({ t: Math.floor(s.clock.min), msg, kind });
   if (s.log.length > 300) s.log.shift();
-  if (s._events) s._events.push({ msg, kind });
+  if (s._events) s._events.push({ msg, kind, ...(radio ? { radio } : {}) });
   if (kind === 'perigo' && s._ctx) s._ctx.critical = msg;
 }
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

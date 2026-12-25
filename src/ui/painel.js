@@ -64,7 +64,8 @@ const EMO = { '🚧': 'obra', '🏗': 'obra', '💧': 'agua', '🌊': 'agua', '�
   '🚪': 'porta', '⏩': 'terminar', '🧱': 'cercaC', '🏥': 'clinica', '✏': 'lapis', '⚠': 'warn', '☁': 'nuvem', '🩺': 'saude', '🧨': 'dinamite', '📖': 'livro', '📚': 'livro', '👥': 'team', '🎯': 'target', '🎓': 'capelo', '🧹': 'limpeza', '🧽': 'limpeza', '💡': 'lampada', '⭐': 'star', '➕': 'mais',
   '✅': 'ok', '✔': 'ok', '✓': 'ok', '⏱': 'relogio', '🕒': 'relogio', '📰': 'jornal', '💬': 'balao', '🏪': 'loja', '🏠': 'casa', '🛋': 'casa', '🍖': 'comida', '🌿': 'folha', '🌱': 'folha', '⚡': 'energia', '🧪': 'frasco', '🤕': 'saude', '📍': 'pin', '📋': 'clip', '💉': 'seringa', '👻': 'fantasma',
   '🏃': 'warn', '🎨': 'pincel', '🎉': 'brilho', '🌳': 'arvore', '🪑': 'banco', '🛤': 'caminho', '😊': 'bemestar', '🗑': 'lixeira', '🔧': 'chave', '🔓': 'cadeado', '🔒': 'cadeado', '🔎': 'lupa', '🔊': 'som', '🔄': 'reciclar', '📥': 'baixar', '📏': 'regua', '📊': 'grafico', '💾': 'disquete', '💰': 'coin', '🔬': 'lupa', '🔨': 'martelo',
-  '👮': 'escudo', '🏔': 'montanha', '🌍': 'globo', '✂': 'tesoura', '✋': 'mao', '⚙': 'gear', '⏸': 'pause', '👁': 'eye', '🆕': 'novo', '✖': 'x', '✗': 'x', '🔥': 'warn', '📱': 'balao' };
+  '👮': 'escudo', '🏔': 'montanha', '🌍': 'globo', '✂': 'tesoura', '✋': 'mao', '⚙': 'gear', '⏸': 'pause', '👁': 'eye', '🆕': 'novo', '✖': 'x', '✗': 'x', '🔥': 'warn', '📱': 'balao',
+  '🤒': 'virus', '💚': 'saude', '👀': 'warn', '😌': 'feliz', '🌟': 'vip', '📻': 'radio', '💕': 'coracao', '🍼': 'mamadeira', '🚑': 'clinica' };
 export { EMO };
 const RE = new RegExp('(' + Object.keys(EMO).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\uFE0F?', 'gu');
 const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

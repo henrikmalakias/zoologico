@@ -82,9 +82,17 @@ const T = {
   gestacao: ['Dizem que vem filhote no recinto {dosEsp}! Que ansiedade!', 'Tem mamãe esperando filhote no {recinto}. Que fofura!'],
   doacao: ['O zoo doou um animal para outro zoo. Bonito ver os zoológicos se ajudando!'],
   doacaoRecebida: ['O zoo vai ganhar mais um morador no recinto {dosEsp}, doado por outro zoo!'],
+  // 1.8.7c
+  surto: ['Tem bicho gripado no {recinto}. Melhoras!', 'Vi {osEsp} espirrando no {recinto}. Tomara que cuidem logo!'],
+  surtoFim: ['{OsEsp} do {recinto} já sararam. Parabéns à equipe!', 'Que bom: a gripe do {recinto} acabou!'],
+  quarentena: ['O zoo separou o bichinho gripado para cuidar dele. Muito responsável!'],
+  vipBom: ['{Nome} passeou no zoo hoje e adorou! Consegui até uma foto!', 'Encontrei {Nome} no zoo! Saiu sorrindo de orelha a orelha.'],
+  vipRuim: ['Vi {Nome} no zoo hoje. Não saiu muito contente...', '{Nome} queria {pedido} e não deu certo. Que pena!'],
+  inspecaoBom: ['Tinha fiscal no zoo hoje e deu nota {nota}! Orgulho!'],
+  inspecaoRuim: ['Tinha fiscal no zoo hoje e a nota foi só {nota}. Precisa melhorar.'],
   resgate: ['O zoo resgatou um animal ferido e está cuidando na clínica. Que orgulho!', 'Animal resgatado sendo cuidado no zoo. Torcendo pela recuperação!'],
 };
-const TEMA = { animais: ['pata', 'Animais', '#5c9a3f'], cena: ['brilho', 'Animais', '#5c9a3f'], fila: ['relogio', 'Fila', '#c8432b'], sujeira: ['lixeira', 'Sujeira', '#c8432b'], preco: ['ingresso', 'Preço', '#c8432b'], barato: ['ingresso', 'Preço', '#5c9a3f'], lanche: ['lanche', 'Lanche', '#3d8f9e'], banheiro: ['agua', 'Banheiro', '#3d8f9e'], passeio: ['arvore', 'Passeio', '#3d8f9e'], equipe: ['team', 'Equipe', '#d9971f'], fuga: ['warn', 'Fuga', '#c8432b'], ataque: ['warn', 'Ataque', '#c8432b'], filhote: ['coracao', 'Filhote', '#5c9a3f'], chegou: ['novo', 'Novidade', '#7b5cd6'], obra: ['obra', 'Obra', '#d9971f'], velho: ['chave', 'Prédio velho', '#c8432b'], gestacao: ['coracao', 'Família', '#d6587a'], doacao: ['caminhao', 'Doação', '#5c9a3f'], doacaoRecebida: ['caminhao', 'Doação', '#5c9a3f'], resgate: ['clinica', 'Resgate', '#3d8f9e'], reforma: ['chave', 'Reforma', '#5c9a3f'], especie: ['cadeado', 'Novidade', '#7b5cd6'], pesquisa: ['lupa', 'Ciência', '#3d8f9e'] };
+const TEMA = { animais: ['pata', 'Animais', '#5c9a3f'], cena: ['brilho', 'Animais', '#5c9a3f'], fila: ['relogio', 'Fila', '#c8432b'], sujeira: ['lixeira', 'Sujeira', '#c8432b'], preco: ['ingresso', 'Preço', '#c8432b'], barato: ['ingresso', 'Preço', '#5c9a3f'], lanche: ['lanche', 'Lanche', '#3d8f9e'], banheiro: ['agua', 'Banheiro', '#3d8f9e'], passeio: ['arvore', 'Passeio', '#3d8f9e'], equipe: ['team', 'Equipe', '#d9971f'], fuga: ['warn', 'Fuga', '#c8432b'], ataque: ['warn', 'Ataque', '#c8432b'], filhote: ['coracao', 'Filhote', '#5c9a3f'], chegou: ['novo', 'Novidade', '#7b5cd6'], obra: ['obra', 'Obra', '#d9971f'], velho: ['chave', 'Prédio velho', '#c8432b'], gestacao: ['coracao', 'Família', '#d6587a'], doacao: ['caminhao', 'Doação', '#5c9a3f'], doacaoRecebida: ['caminhao', 'Doação', '#5c9a3f'], resgate: ['clinica', 'Resgate', '#3d8f9e'], reforma: ['chave', 'Reforma', '#5c9a3f'], surto: ['virus', 'Gripe', '#c8432b'], surtoFim: ['saude', 'Saúde', '#5c9a3f'], quarentena: ['clinica', 'Saúde', '#3d8f9e'], vip: ['vip', 'Visita VIP', '#d9971f'], inspecao: ['prancheta', 'Inspeção', '#3d8f9e'], especie: ['cadeado', 'Novidade', '#7b5cd6'], pesquisa: ['lupa', 'Ciência', '#3d8f9e'] };
 export const temaInfo = t => TEMA[t] || ['balao', 'Visita', '#3d8f9e'];
 const NEG = new Set(['fila', 'sujeira', 'preco', 'fuga', 'ataque', 'velho']);
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -120,14 +128,14 @@ export const jornalNovo = s => { const J = s.social?.jornal?.[0]; return !!J && 
 
 // ---------- acontecimentos ----------
 // tipo: fuga, ataque, filhote, chegou, obra, morte, promocao, contratacao, demissao, meta, area, aumento
-const PRI = { fuga: 9, morte: 8, ataque: 8, filhote: 7, resgate: 7, especie: 6, gestacao: 5, doacaoRecebida: 4, doacao: 4, area: 6, chegou: 5, obra: 4, meta: 4, pesquisa: 4, fechamento: 3, reajuste: 3, reforma: 3, promocao: 3, demissao: 3, contratacao: 2 };
+const PRI = { critico: 8.6, inspecao: 8.2, surto: 7.6, vip: 6.5, surtoFim: 5.5, quarentena: 4.5, fuga: 9, morte: 8, ataque: 8, filhote: 7, resgate: 7, especie: 6, gestacao: 5, doacaoRecebida: 4, doacao: 4, area: 6, chegou: 5, obra: 4, meta: 4, pesquisa: 4, fechamento: 3, reajuste: 3, reforma: 3, promocao: 3, demissao: 3, contratacao: 2 };
 export function noticia(s, tipo, d = {}) {
   if (!s || !s.clock) return;
   const S = prepSocial(s), D = { ...espD(s, d.sp), recinto: d.recinto || 'recinto', nome: d.nome || '', funcao: FUNCAO[d.role] || 'funcionário' };
   const ev = { tipo, pri: PRI[tipo] || 1, t: Math.floor(s.clock.min), ...d };
   S.dia.eventos.push(ev); if (S.dia.eventos.length > 24) { S.dia.eventos.sort((a, b) => b.pri - a.pri); S.dia.eventos.length = 24; }
   // post na hora (só quando há visitantes para ver; no app fechado também, o parque continua aberto)
-  const gente = aberto(s) && ((s.stats?.visitorsIn || 0) > 0 || (s.stats?.visitantesHoje || 0) > 0);
+  const gente = aberto(s) && ((s.stats?.visitorsIn || 0) > 0 || (s.stats?.visitantesHoje || 0) > 0) || tipo === 'vip' || tipo === 'inspecao'; // 1.8.7c: a visita famosa é gente também
   if (!gente) return;
   if (tipo === 'fuga') postar(s, 'fuga', 1, sub(pk(s, T.fuga), D), { peso: 1.5, sp: d.sp });
   else if (tipo === 'ataque') postar(s, 'ataque', 2, sub(pk(s, T.ataque), D), { peso: 1.5 });
@@ -140,6 +148,11 @@ export function noticia(s, tipo, d = {}) {
   else if ((tipo === 'doacao' || tipo === 'doacaoRecebida') && r(s) < 0.6) postar(s, tipo, 5, sub(pk(s, T[tipo]), D), { sp: d.sp });
   else if (tipo === 'especie') postar(s, 'especie', 5, sub(pk(s, T.especie), D), { sp: d.sp, kid: true });
   else if (tipo === 'reforma' && r(s) < 0.7) postar(s, 'reforma', 5, sub(pk(s, T.reforma), predioD(d.nome)));
+  // 1.8.7c
+  else if (tipo === 'surto') postar(s, 'surto', 2, sub(pk(s, T.surto), D), { sp: d.sp });
+  else if (tipo === 'surtoFim' || (tipo === 'quarentena' && r(s) < 0.5)) postar(s, tipo, 5, sub(pk(s, T[tipo]), D), { sp: d.sp });
+  else if (tipo === 'vip') { const tr = s.settings?.tranquilo; postar(s, 'vip', d.ok ? 5 : tr ? 3 : 2, sub(pk(s, d.ok ? T.vipBom : T.vipRuim), { ...D, Nome: (d.nome || '').split(',')[0], pedido: { especie: `ver ${D.osEsp}`, lanche: 'um lanche sem fila', banheiro: 'um banheiro limpo' }[d.pede] || 'passear' }), { sp: d.pede === 'especie' ? d.sp : null, peso: 2 }); }
+  else if (tipo === 'inspecao' && d.nota !== 3) postar(s, 'inspecao', d.nota, sub(pk(s, d.nota > 3 ? T.inspecaoBom : T.inspecaoRuim), { nota: d.nota }));
   else if (tipo === 'pesquisa' && r(s) < 0.5) postar(s, 'pesquisa', 5, sub(pk(s, T.pesquisa), { pesquisa: (d.nome || '').toLowerCase() }));
 }
 
@@ -232,8 +245,8 @@ export function socialDia(s) {
 }
 const pior = d => { let k = null, m = 0; for (const [t, v] of Object.entries(d.temas)) if (v.neg > m) { m = v.neg; k = t; } return k; };
 const melhor = d => { let k = null, m = 0; for (const [t, v] of Object.entries(d.temas)) if (v.pos > m) { m = v.pos; k = t; } return k; };
-const TEMA_NOME = { velho: 'os prédios velhos', animais: 'os animais', fila: 'as filas', sujeira: 'a sujeira', preco: 'o preço do ingresso', lanche: 'a falta de lanche', banheiro: 'os banheiros', passeio: 'o passeio', equipe: 'a equipe', fuga: 'a fuga', ataque: 'o susto no recinto' };
-const DICA = { velho: 'Toque no prédio desgastado e use Reformar: fica novinho em poucos minutos.', fila: 'Mais uma lanchonete ou um banheiro perto da entrada ajudam a acabar com as filas.', sujeira: 'Lixeiras pelo caminho e mais faxineiros deixam o parque limpinho.', preco: 'Um ingresso mais em conta traz mais gente e notas melhores.', lanche: 'Uma lanchonete com mesas deixa a visita mais gostosa.', banheiro: 'Banheiro limpo (e o familiar, para quem vem com criança) evita reclamação.', animais: 'Animal bem alimentado e recinto limpo deixam todo mundo feliz.', fuga: 'Cerca em dia e seguranças atentos evitam fugas.', ataque: 'Recolher os perigosos nas tocas antes de entrar evita sustos.' };
+const TEMA_NOME = { velho: 'os prédios velhos', animais: 'os animais', fila: 'as filas', sujeira: 'a sujeira', preco: 'o preço do ingresso', lanche: 'a falta de lanche', banheiro: 'os banheiros', passeio: 'o passeio', equipe: 'a equipe', surto: 'a gripe dos animais', surtoFim: 'o cuidado com os animais', quarentena: 'o cuidado com os animais', vip: 'a visita famosa', inspecao: 'a inspeção', fuga: 'a fuga', ataque: 'o susto no recinto' };
+const DICA = { velho: 'Toque no prédio desgastado e use Reformar: fica novinho em poucos minutos.', fila: 'Mais uma lanchonete ou um banheiro perto da entrada ajudam a acabar com as filas.', sujeira: 'Lixeiras pelo caminho e mais faxineiros deixam o parque limpinho.', preco: 'Um ingresso mais em conta traz mais gente e notas melhores.', lanche: 'Uma lanchonete com mesas deixa a visita mais gostosa.', banheiro: 'Banheiro limpo (e o familiar, para quem vem com criança) evita reclamação.', animais: 'Animal bem alimentado e recinto limpo deixam todo mundo feliz.', surto: 'Use a Quarentena: o doente vai para a clínica e a gripe para de passar. Recinto limpo e com espaço também ajuda.', vip: 'Veja o pedido no rádio e prepare o zoo antes da visita.', inspecao: 'O relatório da inspeção (no rádio) mostra o que melhorar.', fuga: 'Cerca em dia e seguranças atentos evitam fugas.', ataque: 'Recolher os perigosos nas tocas antes de entrar evita sustos.' };
 function edicao(s, d, nota, dia, C) {
   const ev = [...d.eventos].sort((a, b) => b.pri - a.pri || b.t - a.t), sp = x => (x.sp ? nomeEsp(C, x.sp) : 'animal'), dos = x => espD(s, x.sp).dosEsp;
   const mat = x => {
@@ -253,6 +266,12 @@ function edicao(s, d, nota, dia, C) {
       case 'resgate': return { tit: `Zoo resgata animal ferido`, txt: `${x.nome || 'O animal'} está na clínica e depois vai para o ${x.recinto || 'recinto'}.`, sp: x.sp, ic: 'clinica' };
       case 'doacao': return { tit: `Zoo doa ${x.nome || 'um animal'} ao ${x.de || 'outro zoo'}`, txt: 'Doar animais ajuda a conservação das espécies.', sp: x.sp, ic: 'caminhao' };
       case 'doacaoRecebida': return { tit: `Zoo recebe doação do ${x.de || 'outro zoo'}`, txt: `O novo morador vai para o ${x.recinto || 'recinto'}.`, sp: x.sp, ic: 'caminhao' };
+      case 'surto': return { tit: `Gripe no recinto ${dos(x)}`, txt: `${x.nome || 'Um animal'} ficou doente no ${x.recinto}. A equipe corre para a gripe não passar para os outros.`, sp: x.sp, ic: 'virus' };
+      case 'surtoFim': return { tit: `Gripe controlada no ${x.recinto}`, txt: x.casos === 1 ? 'Só um animal ficou doente. A equipe agiu rápido!' : `${x.casos} animais ficaram doentes e já estão se recuperando.`, sp: x.sp, ic: 'saude' };
+      case 'quarentena': return { tit: `${x.nome || 'Animal'} em quarentena`, txt: 'Fica na clínica até sarar, longe dos amigos por uns dias.', sp: x.sp, ic: 'clinica' };
+      case 'inspecao': return { tit: `Inspeção dá nota ${x.nota} ao zoo`, txt: x.valor > 0 ? `${x.nome} elogiou o zoo, que ganhou um prêmio de R$ ${x.valor.toLocaleString('pt-BR')}.` : x.valor < 0 ? `${x.nome} encontrou problemas e aplicou uma multa de R$ ${(-x.valor).toLocaleString('pt-BR')}.` : `${x.nome} achou o zoo ${x.nota >= 3 ? 'em ordem' : 'precisando de cuidados'}.`, ic: 'prancheta' };
+      case 'vip': return { tit: x.ok ? `${String(x.nome).split(',')[0]} se encanta com o zoo` : `Visita de ${String(x.nome).split(',')[0]} deixa a desejar`, txt: x.ok ? 'A visita famosa saiu sorrindo e deixou um presente para os animais.' : 'O pedido especial não foi atendido. Fica para a próxima!', sp: x.pede === 'especie' ? x.sp : null, ic: 'vip' };
+      case 'critico': return { tit: ['', 'Crítica: este zoo precisa mudar muito', 'Crítica: dá para melhorar', 'Crítica: um passeio simpático', 'Crítica: um ótimo zoológico!', 'Crítica: o melhor zoo da região!'][x.nota] || 'Crítica da semana', txt: x.nota >= 3 ? `Por ${x.nome}: nota ${x.nota} de 5. Ponto alto: ${String(x.bom).toLowerCase()}. ${x.nota === 5 ? 'Imperdível!' : `Pode melhorar: ${String(x.ruim).toLowerCase()}.`}` : `Por ${x.nome}: nota ${x.nota} de 5. O que mais incomodou: ${String(x.ruim).toLowerCase()}. Salvou o dia: ${String(x.bom).toLowerCase()}.`, ic: 'critico' };
       case 'especie': return { tit: `Zoo recebe licença para ${espD(s, x.sp).osEsp}`, txt: 'A nova espécie já pode ganhar um recinto. A criançada está ansiosa!', sp: x.sp, ic: 'cadeado' };
       case 'pesquisa': return { tit: `Pesquisa do zoo: ${x.nome}`, txt: x.desc || 'A ciência ajuda a cuidar melhor dos animais.', ic: 'lupa' };
       case 'reforma': { const D = predioD(x.nome); return { tit: `${x.nome} ${D.reformado}`, txt: `Ficou ${D.novinho} e os visitantes aprovaram.`, ic: 'chave' }; }

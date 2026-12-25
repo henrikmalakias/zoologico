@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.7b
+# Projeto Zoológico — v1.8.7c
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -186,6 +186,13 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Save: SCHEMA 14 (migração 13 → 14: prédios com 85%, espécies que o zoo já tem ou que estão a caminho ficam liberadas, pontos de boas-vindas pelo tempo de jogo). Contrato de DLC: campos opcionais `libera` na espécie e `desgaste` no prédio.
 - Testes: `tests/v187.test.js` (roda sem o modo de teste); os testes antigos rodam com `ZOO_LIBERA=1` (todas as espécies liberadas). Navegador: `tests/v187_browser.py NOVO VELHO` e capturas `tests/v187_shots.py URL PREFIXO`.
 
+
+## Imprevistos e rádio da equipe (1.8.7c)
+- Escolhas do usuário: prêmio e multa conforme a receita do zoo (nota 5 = 1,5 dia de receita, 4 = meio dia, 3 = nada, 2 = −meio dia, 1 = −1 dia; VIP = metade da nota 5); subgerente resolve conforme a habilidade com o app fechado; fuga com sinal antes; alertas viram um rádio da equipe que não pausa o jogo (o tempo só para com a mensagem aberta e volta sozinho ao decidir).
+- `src/sim/imprevistos.js`: agenda (1 a cada 4 a 6 dias de jogo, um de cada vez), gripe que passa no recinto (`a.surto`, `a.passa`, `a.imune`) e Quarentena (`a.quar`), animal inquieto (`a.inq`, `MOTIVOS`), visitas (`s.impr.ativo`: aviso 2 h antes, roteiro, critérios, nota, prêmio, reputação por 3 dias) e o sorteio próprio `s.impr.rng`.
+- `src/sim/radio.js`: `mensagens(s)` monta a lista a partir de alertas, pedidos e imprevistos; `responder(s, key, k)` executa a resposta. `src/ui/radio.js`: cartão no mapa, botão Rádio, lista, visita e relatório. `ui.parado` = tempo parado (nunca mexe em `s.clock.speed`).
+- Fiscal, VIP e crítico são visitantes com `v.esp` (roteiro em `objetivoEspecial`/`chegouEspecial`); com o app fechado `concluirVisita` usa o estado do parque.
+- Save 16. Testes: `tests/v187c.test.js`, `tests/v187c_browser.py`, capturas `tests/v187c_shots.py`. Testes de navegador antigos que esperavam a pausa ou os botões "N alertas"/"N pedidos" (v187b_browser.py) valem só até a 1.8.7b.
 
 ## Filhotes, doações e resgates (1.8.7b)
 - Escolhas do usuário: imprevistos raros (1 a cada ~5 dias de jogo), inspeção com nota + prêmio ou multa, doença que se espalha só no recinto com botão Quarentena, visitante exigente = VIP com pedido e crítico do jornal, Modo Tranquilo com imprevistos mais leves (tudo isso na 1.8.7c); gestação pela espécie, encurtada; pedidos de doação e resgate 1 por semana de jogo; 1.8.7b e 1.8.7c separadas (espécies novas passam para a 1.8.7d).

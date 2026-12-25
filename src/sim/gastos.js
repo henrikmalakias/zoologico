@@ -40,7 +40,7 @@ export function impostoDe(s, receita) {
 }
 export const taxaEfetiva = (s, receita) => (receita > 0 ? impostoDe(s, receita) / receita : GASTOS.imposto[0][1]);
 // receita do mês que paga imposto: ingressos, lanches, loja e estacionamento (prêmios, vendas e devoluções ficam de fora)
-export const receitaTributavel = dias => dias.reduce((t, d) => t + Object.entries(d.det?.inc || {}).reduce((u, [k, v]) => u + (k === 'metas' ? 0 : v), 0), 0);
+export const receitaTributavel = dias => dias.reduce((t, d) => t + Object.entries(d.det?.inc || {}).reduce((u, [k, v]) => u + (k === 'metas' || k === 'premios' ? 0 : v), 0), 0);
 
 // ---------- conservação dos prédios ----------
 export function envelhece(C, f) { const D = C.facilities[f.type]; if (!D || D.fixo) return false; if (D.desgaste != null) return D.desgaste > 0; return (D.custo || 0) >= 1000; }

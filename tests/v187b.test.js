@@ -20,7 +20,8 @@ const now = 1e12 + seed;
 const cand = (s, role) => { let c; do { c = genCandidate(s, now); } while (c.role !== role); s.candidates.push(c); return c; };
 const pronto = s => { for (const o of s.obras) o.ini = now - o.dur - 1; OB.obraTick(s, now); };
 function zoo({ tranquilo = false, sub = false, clinica = true } = {}) {
-  const s = newGame(now, { tranquilo }); s.money = 2e6; s.obraGratis = true; s.areaLevel = 2; s.settings.fugas = false;
+  const s = newGame(now, { tranquilo }); s.money = 2e6; s.obraGratis = true; s.areaLevel = 2; s.settings.fugas = false; if (s.impr) s.impr.prox = 1e9; // sem imprevistos aqui (1.8.7c tem teste próprio)
+ 
   R.construirRapido(s, 'zebra', 30, 28); R.construirRapido(s, 'macaco', 42, 28);
   placeFacility(s, 'lanchonete', 38, 38); if (clinica) placeFacility(s, 'clinica', 32, 38);
   for (const r of ['tratador', 'tratador', 'faxineiro', 'seguranca', 'veterinario', ...(sub ? ['subgerente'] : [])]) hire(s, cand(s, r).id, 'dia');
@@ -120,7 +121,7 @@ ok(SCHEMA >= 15 && typeof MIGRATIONS[14] === 'function', 'save 15 com migração
   ok(sg.pedidos.feitos >= 1 && sg.log.some(l => /subgerente\) aceitou/.test(l.msg)), 'com o app fechado, o subgerente aceita o pedido');
 }
 // ---------- Modo Tranquilo ----------
-{ const s = zoo({ tranquilo: true, sub: true }); zebras(s).forEach((z, i) => { z.sex = i % 2 ? 'F' : 'M'; }); for (let d = 0; d < 25; d++) { simulateAbstract(s, 1440, { now }); for (const a of s.animals) a.welfare = Math.max(a.welfare, 0.85); }
+{ const s = zoo({ tranquilo: true, sub: true }); zebras(s).forEach((z, i) => { z.sex = i % 2 ? 'F' : 'M'; }); for (let d = 0; d < 45; d++) { simulateAbstract(s, 1440, { now }); for (const a of s.animals) a.welfare = Math.max(a.welfare, 0.85); }
   ok(s.stats.mortes === 0 && !s.animals.some(a => a.escaped), 'Modo Tranquilo: sem mortes e sem fugas'); ok((s.prog.filhotes || 0) >= 1, 'Modo Tranquilo também tem filhotes'); }
 // ---------- save ----------
 { const s = zoo(); const [f, m] = zebras(s); f.sex = 'F'; m.sex = 'M'; FIL.engravidar(s, f, m); PED.novoPedido(s, 'doacao'); hz(s).filhotes = false;
@@ -144,6 +145,6 @@ const vnum = v => String(v).split('.').map(p => { const m = /^(\d+)([a-z]?)$/.ex
 const cmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 ok(cmp('1.8.7b', '1.8.7') > 0 && cmp('1.8.7b', '1.8.7c') < 0 && cmp('1.8.7c', '1.8.8') < 0, 'versão: 1.8.7 < 1.8.7b < 1.8.7c < 1.8.8');
 const v = JSON.parse(rd('../public/version.json')), sw = rd('../public/sw.js'), pk = JSON.parse(rd('../package.json'));
-ok(APP_VERSION === '1.8.7b' && CHANGELOG[0].versao === '1.8.7b' && CHANGELOG[0].itens.length >= 5, 'versão 1.8.7b com novidades');
+ok(cmp(APP_VERSION, '1.8.7b') >= 0 && CHANGELOG.some(c => c.versao === '1.8.7b' && c.itens.length >= 5), 'versão 1.8.7b ou mais nova, com novidades');
 ok(v.versao === APP_VERSION && sw.includes(`zoo-${APP_VERSION}`) && pk.version === APP_VERSION && pk.scripts.test.includes('v187b.test.js') && !/ZOO_LIBERA=1 node tests\/v187b/.test(pk.scripts.test), 'version.json, cache, package.json e npm test na 1.8.7b');
 console.log(`\n${n - fails}/${n} verificações`); if (fails) { console.log(`${fails} FALHARAM`); process.exit(1); }

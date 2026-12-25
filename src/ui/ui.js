@@ -13,6 +13,8 @@ import * as PG from '../sim/progresso.js';
 import * as GA from '../sim/gastos.js';
 import * as FIL from '../sim/filhotes.js';
 import * as PED from '../sim/pedidos.js';
+import * as IMP from '../sim/imprevistos.js';
+import { Radio, mRadio, mVisita, mRelatorio } from './radio.js';
 import { checkToca, placeToca, checkExpand, expandHabitat, checkShrink, shrinkHabitat, movableAt, moveObject, checkHabitat, placeHabitat, paintTerrain, placePlant, checkFacility, placeFacility, buyAnimal, sellAnimal, demolish, setTicket, setSalary, renameHabitat, habitatCost, sculpt, SCULPT_COST } from '../sim/build.js';
 import { heightAt } from '../sim/grid.js';
 import { distributeFurniture, levelSpacing } from '../sim/furn.js';
@@ -20,7 +22,7 @@ import { suitability, habById, habInfo, climber } from '../sim/animals.js';
 import { tratamento, clinicas, vagasClinica, internados, capClinica, isClinica, modoTratamento } from '../sim/clinica.js';
 import { tocasDe, tocaById, ocupantes, modeloDoBioma } from '../sim/tocas.js';
 import * as V from '../sim/visita.js';
-import { ALERT_INFO, alertPos, alertTargetName, eligibleStaff, dispatch, taskName, orderTransfer, TRANSFER_ROLES, orderTask, ORDER_ROLES } from '../sim/staff.js';
+import { ALERT_INFO, alertPos, alertTargetName, eligibleStaff, rolesDoAlerta, dispatch, taskName, orderTransfer, TRANSFER_ROLES, orderTask, ORDER_ROLES } from '../sim/staff.js';
 import { arrivalRate } from '../sim/visitors.js';
 import { mSocial, jornalPapel } from './social.js';
 import { novosPosts, jornalNovo, notaHoje, JEITOS } from '../sim/social.js';
@@ -38,7 +40,7 @@ const pct = v => Math.round(v * 100) + '%';
 const minObra = ms => { const m = Math.round(ms / 60e3); return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`; };
 const meter = (v, invert) => { const x = invert ? 1 - v : v; return h('div', { class: 'meter' + (x < 0.3 ? ' bad' : x < 0.55 ? ' warn' : '') }, h('i', { style: `width:${clamp(v) * 100}%` })); };
 // 1.8.5: ícones desenhados no lugar dos emojis dentro dos painéis
-const ICON_AL = { doenca: 'saude', fome: 'comida', cerca: 'cercaC', brecha: 'cercaC', portao: 'porta', fuga: 'warn', ferido: 'saude' };
+const ICON_AL = { doenca: 'saude', fome: 'comida', cerca: 'cercaC', brecha: 'cercaC', portao: 'porta', fuga: 'warn', ferido: 'saude', inquieto: 'warn' };
 const ret = (s, sp, sex, size, cls) => RET.elemento(s, sp, sex, size, cls);
 const mini = (s, sp, size = 26) => RET.elemento(s, sp, 'F', size, 'sm');
 const av = (p, size, o) => RET.avatarEl(p, size, o);
@@ -121,30 +123,19 @@ export class UI {
       hb('up', 'cima', 'Inclinar para cima (visão de cima)', c => c.tilt(0.04)), hb('down', 'baixo', 'Inclinar para baixo (visão de lado)', c => c.tilt(-0.04)),
       hb('plus', 'mais', 'Aproximar', c => c.zoom(0.94)), hb('minus', 'menos', 'Afastar', c => c.zoom(1.06)));
     this.el.undo = h('button', { class: 'undo hidden', onclick: () => this.g.undoLast() }, '↶ Desfazer');
-    // próximo alerta: leva a câmera até o alerta seguinte e abre as opções
-    this.el.nextAlert = h('button', { class: 'nextalert hidden', title: 'Próximo alerta', onclick: () => this.nextAlert() });
-    this.el.pedido = h('button', { class: 'nextalert pedido hidden', title: 'Pedidos de doação e resgate', onclick: () => this.openModal('pedido') }); // 1.8.7b
+    // 1.8.7c: botão do rádio da equipe (alertas, pedidos e visitas), no lugar de "N alertas" e "N pedidos"
+    this.el.nextAlert = h('button', { class: 'nextalert hidden', title: 'Rádio da equipe', onclick: () => this.openModal('radio') });
     // faixa de atualização: fica na tela até a pessoa escolher
     this.el.updBar = h('div', { class: 'updbar hidden' });
     // visita aos recintos (1.7.2b): botão Entrar/Sair perto do portão, faixa com o nome do recinto e o aviso de perigo, e clarão do ataque
     this.el.visitBtn = h('button', { class: 'btn visitbtn hidden', onclick: () => { const g = this.g; if (g.habVisita()) g.sairVisita(); else { const hb = g.portaoPerto(); if (hb) g.entrarVisita(hb); } } }, rico('🚪 Entrar', 20));
     this.el.visitMsg = h('div', { class: 'visitmsg hidden' }); this.el.flash = h('div', { class: 'flash' });
     this.el.liveBar = h('div', { class: 'livebar hidden' }, this.el.visitBtn, h('button', { class: 'btn red', onclick: () => this.g.toggleLive() }, 'Sair do AO VIVO'));
-    R.append(this.el.alerts, this.el.camPad, this.el.undo, this.el.nextAlert, this.el.pedido, this.el.updBar, this.el.bar, this.el.drawer, this.el.sheet, this.el.confirm, this.el.toasts, this.el.joy, this.el.cross, this.el.liveBar, this.el.visitMsg, this.el.flash);
-    this.setupJoystick();
+    R.append(this.el.alerts, this.el.camPad, this.el.undo, this.el.nextAlert, this.el.updBar, this.el.bar, this.el.drawer, this.el.sheet, this.el.confirm, this.el.toasts, this.el.joy, this.el.cross, this.el.liveBar, this.el.visitMsg, this.el.flash);
+    this.setupJoystick(); this.radio = new Radio(this);
   }
-  nextAlert() {
-    const s = this.s, list = [...s.alerts].sort((a, b) => (ALERT_INFO[b.type].sev - ALERT_INFO[a.type].sev) || (a.created - b.created)); if (!list.length) return;
-    const free = list.filter(x => !x.assigned), pool = free.length ? free : list; // o botão conta os livres: percorre os livres (mais grave primeiro)
-    const i = pool.findIndex(x => x.id === this.alertId); const a = pool[(i + 1) % pool.length], p = alertPos(s, a); this.alertId = a.id;
-    if (p && !this.g.live) this.g.controls.centerOn(p.x, p.z, Math.min(this.g.controls.cam.dist, 30));
-    this.openAlert(a.id);
-  }
-  updateNextAlert() {
-    { const n = PED.pendentes(this.s).length, b = this.el.pedido; b.classList.toggle('hidden', !n || this.g.live || !this.el.drawer.classList.contains('hidden')); const txt = `${n} pedido${n > 1 ? 's' : ''} ›`; if (n && b._t !== txt) { b.innerHTML = svg('caixa', 22) + txt; b._t = txt; } b.classList.toggle('abaixo', !!this.s.alerts.length); }
-    const n = this.s.alerts.length, b = this.el.nextAlert; b.classList.toggle('hidden', !n || this.g.live || !this.el.drawer.classList.contains('hidden'));
-    if (n) { const open = this.s.alerts.filter(a => !a.assigned).length, txt = `${open ? `${open} alerta${open > 1 ? 's' : ''}` : 'a caminho'} ›`; if (b._t !== txt) { b.innerHTML = svg(open ? 'siren' : 'warn', 22) + txt; b._t = txt; } b.classList.toggle('calm', !open); }
-  }
+  // 1.8.7c: o tempo do jogo fica parado enquanto uma mensagem do rádio está aberta (e volta sozinho ao responder ou fechar)
+  get parado() { return !!this.modal && !!this._para && this.s.settings.pausaAlerta !== false; }
   showUpdateBar(v) {
     if (this.updHidden) return;
     const b = this.el.updBar; b.classList.remove('hidden');
@@ -185,7 +176,7 @@ export class UI {
     const w = Math.round(mi / 14.4) + '%'; if (this.el.dayFill.style.width !== w) this.el.dayFill.style.width = w;
     const st = stars(s); this.setTxt(this.el.stars._t, st.toFixed(1).replace('.', ','));
     this.setTxt(this.el.vis._t, String(s.stats.visitorsIn));
-    this.speedBtns.forEach((b, i) => b.classList.toggle('on', !this.g.live && s.clock.speed === i));
+    const vel = this.parado ? 0 : s.clock.speed; this.speedBtns.forEach((b, i) => b.classList.toggle('on', !this.g.live && vel === i));
     const nc = s.candidates.length, np = pedidos(s).length; this.badge(this.el.bEq, np ? 'p' + np : nc);
     this.badge(this.el.bMenu, this.g.updateInfo?.available ? '!' : 0);
     this.badge(this.el.bMetas, this._metasBadge(s));
@@ -214,27 +205,39 @@ export class UI {
       if (!el) { el = h('button', { class: 'alert', onclick: () => this.openAlert(a.id) }); this.el.alerts.append(el); this.alertEls.set(a.id, el); }
       const as = !!a.assigned; el.className = 'alert' + (as ? ' as' : '');
       const html = svg(a.type, 24) + (as ? '<small>a caminho</small>' : ''); if (el._h !== html) { el.innerHTML = html; el._h = html; }
-      const sp = W.project(p.x, a.type === 'fuga' || a.type === 'doenca' ? 3.2 : 4.2, p.z);
+      const sp = W.project(p.x, a.type === 'fuga' || a.type === 'doenca' || a.type === 'inquieto' ? 3.2 : 4.2, p.z);
+      // 1.8.7c: animal solto fora da tela: o balão fica na borda, com uma seta apontando para ele
+      if (a.type === 'fuga') { const w = innerWidth, hh = innerHeight, fora = !sp.vis || sp.x < 34 || sp.x > w - 34 || sp.y < 150 || sp.y > hh - 110; el.classList.toggle('borda', fora);
+        if (fora) { const k = sp.vis ? 1 : -1, dx = (sp.x - w / 2) * k, dy = (sp.y - hh / 2) * k, f = Math.min((w / 2 - 36) / Math.max(1, Math.abs(dx)), (hh / 2 - 150) / Math.max(1, Math.abs(dy))); sp.x = w / 2 + dx * f; sp.y = hh / 2 + dy * f + 20; sp.vis = !this.g.live; el.style.setProperty('--ang', Math.round(Math.atan2(dy, dx) * 57.3) + 'deg'); } }
       el.style.display = sp.vis ? '' : 'none'; el.style.left = sp.x + 'px'; el.style.top = sp.y + 'px';
     }
+    // 1.8.7c: quem está visitando (fiscal, VIP, crítico)
+    const V9 = s.impr?.ativo?.fase === 'visita' ? s.visitors.find(v => v.esp === s.impr.ativo.id) : null;
+    if (V9) { const id = 'v' + V9.esp; seen.add(id); let el = this.alertEls.get(id); if (!el) { el = h('button', { class: 'alert visita', onclick: () => { if (!this.g.live) this.openModal('visita'); } }, icon(IMP.TIPOS[V9.espTipo].ic, 24)); this.el.alerts.append(el); this.alertEls.set(id, el); }
+      const sp = W.project(V9.x, 2.5, V9.z); el.style.display = sp.vis ? '' : 'none'; el.style.left = sp.x + 'px'; el.style.top = sp.y + 'px'; }
     for (const [id, el] of this.alertEls) if (!seen.has(id)) { el.remove(); this.alertEls.delete(id); }
   }
   openAlert(id) {
     const s = this.s, a = s.alerts.find(a => a.id === id); if (!a) return;
     const I = ALERT_INFO[a.type], el = eligibleStaff(s, a);
-    const roles = { doenca: 'veterinário', fome: 'tratador', cerca: 'segurança', brecha: 'segurança', portao: 'segurança ou tratador', fuga: 'segurança ou veterinário', ferido: 'segurança' }[a.type];
+    const roles = rolesDoAlerta(s, a).map(x => content(s).roles[x].nome.toLowerCase()).join(' ou ');
     const assigned = s.staff.find(x => x.id === a.assigned);
     // doença: remédio por dardo (leve) ou internação (grave); com mais de uma clínica, o jogador escolhe o destino
-    this._clin ||= {}; const an = a.type === 'doenca' ? s.animals.find(x => x.id === a.target) : null;
-    const T = an ? tratamento(s, an, this._clin[a.id]) : null, opts = T?.clinica ? { clinica: T.clinica.id } : {};
-    const trat = !an ? null : T.modo === 'dardo' ? dica('seringa', 'Caso leve', h('div', { class: 'muted' }, `Saúde ${pct(an.health)}: o veterinário aplica o remédio por dardo, de fora da cerca.`))
+    this._clin ||= {}; const an = a.type === 'doenca' || a.type === 'inquieto' || a.type === 'fuga' ? s.animals.find(x => x.id === a.target) : null, dz = an && a.type === 'doenca';
+    // 1.8.7c: gripe que passa: Quarentena (padrão, se der) ou só remédio
+    const pega = dz && IMP.contagioso(s, an) > 0, Q = pega ? IMP.podeQuarentena(s, an) : null; this._quar ||= {}; const quar = !!(pega && Q.ok && this._quar[a.id] !== false);
+    const T = dz ? tratamento(s, an, this._clin[a.id], quar) : null, opts = { ...(T?.clinica ? { clinica: T.clinica.id } : {}), ...(quar ? { quarentena: true } : {}) };
+    const mt = a.type === 'inquieto' && an?.inq ? IMP.MOTIVOS[an.inq.m] : null;
+    const gripe = !pega ? null : fig('aviso', h('b', {}, icon('virus', 20), 'Gripe que passa para os outros'), h('div', { class: 'muted' }, quar ? 'Quarentena: o veterinário leva o doente para a clínica por 1 dia e a gripe para de passar.' : Q.ok ? 'Só remédio: sara, mas ainda passa a gripe por umas 10 horas.' : Q.msg),
+      Q.ok ? h('div', { style: 'margin-top:6px' }, ...[[true, 'Quarentena', 'clinica'], [false, 'Só remédio', 'seringa']].map(([v, n, ic]) => h('button', { class: 'btn sm ' + (quar === v ? '' : 'sec'), style: 'margin:2px', onclick: () => { this._quar[a.id] = v; this.openAlert(a.id); } }, icon(ic, 16), n))) : Q.semClinica ? bt('clinica', 'Construir clínica', () => { this.closeModal(); this.opts.fac = 'clinica'; this.cat = 'inst'; this.toggleBuild(true); }, 'sm', false, { style: 'margin-top:6px' }) : null);
+    const trat = !dz ? null : quar ? null : T.modo === 'dardo' ? dica('seringa', 'Caso leve', h('div', { class: 'muted' }, `Saúde ${pct(an.health)}: o veterinário aplica o remédio por dardo, de fora da cerca.`))
       : fig(T.ok ? 'aviso' : 'perigo', h('b', {}, icon('clinica', 20), T.ok ? 'Caso grave' : 'Sem vaga para internar'), h('div', { class: 'muted' }, T.ok ? `Saúde ${pct(an.health)}: sedação e internação na clínica.` : T.msg),
         clinicas(s).length > 1 ? h('div', { style: 'margin-top:6px' }, h('span', { class: 'muted' }, 'Internar em: '), ...clinicas(s).map((f, i) => { const v = vagasClinica(s, f); return h('button', { class: 'btn sm ' + (T.clinica?.id === f.id ? '' : 'sec'), disabled: !v, style: 'margin:2px', onclick: () => { this._clin[a.id] = f.id; this.renderModal(); } }, `Clínica ${i + 1} (${v} vaga${v === 1 ? '' : 's'})`); })) : null,
         !T.ok && T.semClinica ? bt('clinica', 'Construir clínica', () => { this.closeModal(); this.opts.fac = 'clinica'; this.cat = 'inst'; this.toggleBuild(true); }, 'sm', false, { style: 'margin-top:6px' }) : null);
     const quem = an ? h('div', { class: 'ftopo', style: 'padding-right:0' }, polaroid(ret(s, an.sp, an.sex, 92), an.name, -3), h('div', { class: 'info' }, fita(COR.alerta, icon(ICON_AL[a.type], 16), I.nome), h('div', { class: 'humor' }, h('span', {}, alertTargetName(s, a))), h('div', { class: 'muted' }, 'há ' + Math.max(0, Math.round((s.clock.min - a.created) / 60)) + ' h de jogo')))
       : h('div', { class: 'humor', style: 'margin:4px 2px 2px' }, icon(ICON_AL[a.type], 30), h('div', {}, h('b', { style: 'font:600 15px var(--fh)' }, alertTargetName(s, a)), h('div', { class: 'muted' }, 'há ' + Math.max(0, Math.round((s.clock.min - a.created) / 60)) + ' h de jogo')));
     this.showModal(() => h('div', {}, topoModal(I.nome, ICON_AL[a.type], 'alerta'), quem,
-      h('p', { style: 'margin:6px 2px' }, I.desc), trat,
+      h('p', { style: 'margin:6px 2px' }, mt ? `Motivo: ${mt.txt}. Se isso não mudar, pode fugir em umas ${Math.max(1, Math.round((an.inq.ate - s.clock.min) / 60))} h.` : I.desc), mt ? dica('lampada', mt.acao, h('div', { class: 'muted' }, 'Resolva o motivo e o animal se acalma.')) : null, gripe, trat,
       assigned ? fig('', h('div', { class: 'top' }, h('b', {}, icon('caminhao', 20), `A caminho: ${assigned.name}`), h('span', { class: 'muted' }, `por ${a.by || 'você'}`))) : null,
       secao('team', 'Quem enviar?'),
       el.length ? el.map(({ st, d, busyAlert, folga }) => fig(folga ? 'aviso' : '', h('div', { class: 'top' },
@@ -242,7 +245,7 @@ export class UI {
         h('button', { class: 'btn sm', onclick: () => { if (!dispatch(s, a.id, st.id, 'você', opts)) return this.toast(T && !T.ok ? T.msg : `Não deu para enviar ${st.name} agora (sem destino para este alerta).`, 'ruim'); this.closeModal(); this.toast(`${st.name} já está indo!`, 'bom'); } }, a.assigned === st.id ? 'Enviado' : 'Enviar'))))
         : vazio('equipe', 'Ninguém para mandar', `Contrate um ${roles} em Equipe > Currículos.`),
       h('div', { class: 'muted', style: 'margin-top:4px' }, s.managers.length ? `Seu subgerente ${s.managers[0].name} despacha sozinho se você não agir.` : 'Sem subgerente, ninguém atende este alerta até você enviar alguém.'),
-      barraRb(rb('pin', 'Ir até lá', () => { const p = alertPos(s, a); if (p) this.g.controls.centerOn(p.x, p.z, 40); this.closeModal(); }, 'sol'))));
+      barraRb(rb('pin', 'Ir até lá', () => { const p = alertPos(s, a); if (p) this.g.controls.centerOn(p.x, p.z, 40); this.closeModal(); }, 'sol')), this.parado ? h('div', { class: 'rd-tempo' }, icon('relogio', 16), 'O tempo volta sozinho quando você decidir.') : null), true);
   }
 
   // ---------- construção ----------
@@ -547,7 +550,7 @@ export class UI {
         : vazio('equipe', 'Ninguém para isso', `Contrate um ${nomes} em Equipe > Currículos.`)));
   }
   showMonth(r) {
-    if (!r) return; const L = { comida: ['comida', 'Comida e remédios'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], manutencao: ['chave', 'Consertos'], salarios: ['pessoa', 'Salários'], treinamento: ['capelo', 'Cursos e entrevistas'], reformas: ['martelo', 'Reformas'], licencas: ['cadeado', 'Licenças de espécies'] };
+    if (!r) return; const L = { multas: ['prancheta', 'Multas'], comida: ['comida', 'Comida e remédios'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], manutencao: ['chave', 'Consertos'], salarios: ['pessoa', 'Salários'], treinamento: ['capelo', 'Cursos e entrevistas'], reformas: ['martelo', 'Reformas'], licencas: ['cadeado', 'Licenças de espécies'] };
     const FIX = ['salarios', 'parque', 'encargos', 'impostos'];
     const linha = (ic, txt, val, cls) => h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon(ic, 20), txt), h('b', { class: cls }, val));
     this.showModal(() => h('div', {}, topoModal(`Fechamento do mês ${r.mes}`, 'grafico', 'gerencia'),
@@ -615,19 +618,19 @@ export class UI {
       const estado = fi ? 'Internad' + g : a.sedAte ? 'Sedad' + g : ST_NOME[a.st] || a.st;
       // dica: o que mais pesa agora; sem problema, uma curiosidade da Zoopédia
       const Z = ZOOPEDIA[a.sp] || {}, cur = Z.curiosidades || [];
-      const prob = a.sick ? ['saude', 'Precisa do veterinário', 'Toque no alerta de doença no mapa e escolha quem enviar.'] : a.escaped ? ['warn', 'Está solt' + g + ' pelo parque', 'Mande a segurança ou o veterinário pelo alerta no mapa.']
+      const prob = a.sick ? ['saude', 'Precisa do veterinário', a.surto ? 'É uma gripe que passa para os outros do recinto. Use a Quarentena.' : 'Responda pelo rádio ou toque no alerta no mapa.'] : a.inq ? ['warn', 'Está inquiet' + g, `Motivo: ${IMP.MOTIVOS[a.inq.m].txt}. Resolva pelo rádio para evitar uma fuga.`] : a.escaped ? ['warn', 'Está solt' + g + ' pelo parque', 'Mande a segurança ou o veterinário pelo alerta no mapa.']
         : a.hunger > 0.6 && hb ? ['comida', 'Está com fome', hb.food < 0.5 ? `O comedouro do ${hb.name} está em ${pct(hb.food)}. Um tratador resolve.` : 'O comedouro está cheio: daqui a pouco vai lá comer.'] : a.thirst > 0.6 && hb ? ['agua', 'Está com sede', hb.waterLvl < 0.5 ? `O bebedouro do ${hb.name} está em ${pct(hb.waterLvl)}. Um tratador resolve.` : 'O bebedouro está cheio: logo vai beber.']
         : a.stress > 0.55 ? ['estresse', 'Está estressad' + g, 'Veja as sugestões do recinto: espaço, grupo, plantas e vizinhos fazem diferença.'] : null;
       body = [h('div', { class: 'ftopo' }, polaroid(ret(s, a.sp, a.sex, 92), fi ? 'Clínica veterinária' : hb?.name || S.nome),
           h('div', { class: 'info' }, placa(a.name, null, 'animal', 'nome'), fita(COR.animal, icon(a.sex === 'M' ? 'macho' : 'femea', 16), `${S.nome} · ${a.sex === 'M' ? 'macho' : 'fêmea'} · ${Math.floor(a.age)} ${Math.floor(a.age) === 1 ? 'dia' : 'dias'}`),
             h('div', { class: 'humor' }, icon(H.ic, 24), h('span', {}, H.txt)))),
         h('div', { class: 'pills' }, pill(fi ? 'clinica' : a.sedAte ? 'sono' : 'relogio', estado), JEITOS[a.jeito] ? pill(JEITOS[a.jeito].ic, JEITOS[a.jeito].nome, 'sol') : null, fi ? pill('relogio', `alta em ${Math.floor(faltam / 1440) ? Math.floor(faltam / 1440) + ' d ' : ''}${Math.floor((faltam % 1440) / 60)} h`) : null,
-          a.sick ? pill('saude', a.health < 0.4 ? 'Doente (grave)' : 'Doente', 'ruim') : null, a.escaped ? pill('warn', 'Fugiu!', 'ruim') : null, FIL.ehFilhote(S, a) ? pill('mamadeira', FIL.FASE_NOME[FIL.faseDe(S, a)], 'bom') : null, a.gest ? pill('coracao', 'Grávida', 'bom') : null, a.resgatado ? pill('clinica', 'Resgatad' + g, 'sol') : null),
+          a.sick ? pill(a.surto ? 'virus' : 'saude', a.surto ? 'Gripe que passa' : a.health < 0.4 ? 'Doente (grave)' : 'Doente', 'ruim') : null, a.quar ? pill('clinica', 'Em quarentena', 'sol') : null, a.inq ? pill('warn', 'Inquiet' + g, 'ruim') : null, a.escaped ? pill('warn', 'Fugiu!', 'ruim') : null, FIL.ehFilhote(S, a) ? pill('mamadeira', FIL.FASE_NOME[FIL.faseDe(S, a)], 'bom') : null, a.gest ? pill('coracao', 'Grávida', 'bom') : null, a.resgatado ? pill('clinica', 'Resgatad' + g, 'sol') : null),
         this.familiaCard(a, S, g),
         tiles([['bemestar', 'Bem-estar', a.welfare], ['saude', 'Saúde', a.health], ['energia', 'Energia', a.energy], ['comida', 'Fome', a.hunger, 1], ['agua', 'Sede', a.thirst, 1], ['estresse', 'Estresse', a.stress, 1]].map(([ic, n, v, inv]) => tile(ic, pct(v), n, v, corBarra(v, inv)))),
         prob ? dica(prob[0], prob[1], h('div', { class: 'muted' }, prob[2]))
           : cur.length ? dica('lampada', 'Você sabia?', saibaMais(this, 'cur:' + a.sp, cur[0], cur.slice(1).join(' '))) : null,
-        barraRb(rb('casa', 'Recinto', () => { const x = hb || habById(s, a.habOrig); if (x) this.select('hab', x.id); }), rb('caminhao', 'Mover', () => this.startMove(a.id), 'verde'),
+        barraRb(a.sick && !a.internado && !a.escaped ? rb('clinica', 'Quarentena', () => this.quarentena(a.id), 'sol') : null, rb('casa', 'Recinto', () => { const x = hb || habById(s, a.habOrig); if (x) this.select('hab', x.id); }), rb('caminhao', 'Mover', () => this.startMove(a.id), 'verde'),
           rb('lapis', 'Nome', () => this.askText(`Novo nome para ${a.name}`, a.name, n => { a.name = n.slice(0, 24); this.renderSheet(); this.toast(`Agora se chama ${a.name}!`, 'bom'); })),
           rb('livro', 'Zoopédia', () => this.openZoopedia(a.sp)),
           rb('caminhao', 'Doar', () => this.askConfirm(`Doar ${a.name} a outro zoo? Você não recebe dinheiro, mas ganha ${Math.round(PED.PEDIDOS.consDoar * PG.pesoAmeaca(s, a.sp))} pontos de conservação.`, () => { this.g.snapshot('doação de ' + a.name); const r = PED.doarAnimal(s, a.id); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) this.closeSheet(); }), 'verde'),
@@ -653,7 +656,7 @@ export class UI {
         ...obH.map(o => this.obraCard(o)), vem.length ? this.aCaminhoCard(hb, vem) : null,
         hb.breaches?.length ? fig('perigo', h('b', {}, icon('cercaC', 20), `Cerca rompida em ${hb.breaches.length} ponto(s)`), h('div', { class: 'muted' }, 'Envie um segurança antes que alguém fuja!')) : null,
         hb.obra ? null : tiles([['comida', 'Comida', hb.food], ['agua', 'Água', hb.waterLvl], ['limpeza', 'Limpeza', hb.clean], ['cercaC', 'Cerca', hb.fenceHp]].map(([ic, n, v]) => tile(ic, pct(v), n, v, corBarra(v))), 4),
-        this.lotacaoCard(hb),
+        this.gripeCard(hb), this.lotacaoCard(hb),
         hb.obra || !sps.length ? null : this.filhotesCard(hb),
         ...(hb.obra ? [] : sg.length ? [secao('lampada', 'Sugestões', h('span', { class: 'muted' }, `${sg.length}`)), ...sg.map(([tx, lab, fn, bad]) => h('div', { class: 'row' }, rico(tx, 18), h('button', { class: 'btn sm' + (bad ? ' red' : ''), onclick: fn }, lab)))]
           : [dica('ok', 'Tudo certo por aqui', h('div', { class: 'muted' }, 'Nenhuma melhoria pendente neste recinto.'))]),
@@ -678,7 +681,7 @@ export class UI {
           ...(dentro.length ? dentro.map(o => h('div', { class: 'lrow', onclick: () => this.select('staff', o.id) }, av(o, 34), h('div', { class: 'nm' }, o.name, h('small', {}, `${C.roles[o.role].nome} · ${situacao(s, o, taskName)}`)))) : [h('div', { class: 'muted' }, 'Ninguém agora. A equipe vem aqui nos intervalos, quando cansa e quando se fere.')])) : null,
         f.type === 'estacionamento' ? tiles([tile('carro', String(vagasTotal(s)), 'vagas'), tile('coin', 'R$ ' + D.cobra, 'por carro'), tile('entra', money(s.stats.today.inc.estacionamento || 0), 'hoje')]) : null,
         cli ? fig('', h('div', { class: 'top' }, h('b', {}, icon('clinica', 20), 'Internados'), h('span', { class: 'muted' }, `${cli.length} de ${capClinica(s, f)} vagas`)),
-          ...(cli.length ? cli.map(a => { const r = Math.max(0, a.intAte - s.clock.min); return h('div', { class: 'lrow', onclick: () => this.select('animal', a.id) }, mini(s, a.sp, 34), h('div', { class: 'nm' }, a.name, h('small', {}, `${C.species[a.sp]?.nome || '?'} · saúde ${pct(a.health)} · alta em ${Math.floor(r / 1440) ? Math.floor(r / 1440) + ' d ' : ''}${Math.floor((r % 1440) / 60)} h`))); }) : [h('div', { class: 'muted' }, 'Nenhum animal internado.')])) : null,
+          ...(cli.length ? cli.map(a => { const r = Math.max(0, a.intAte - s.clock.min); return h('div', { class: 'lrow', onclick: () => this.select('animal', a.id) }, mini(s, a.sp, 34), h('div', { class: 'nm' }, a.name, h('small', {}, `${C.species[a.sp]?.nome || '?'}${a.quar ? ' · quarentena' : ''} · saúde ${pct(a.health)} · alta em ${Math.floor(r / 1440) ? Math.floor(r / 1440) + ' d ' : ''}${Math.floor((r % 1440) / 60)} h`))); }) : [h('div', { class: 'muted' }, 'Nenhum animal internado.')])) : null,
         this.condCard(f),
         f.type === 'entrada' ? dica('ingresso', `Ingresso: ${money(s.ticket)}`, h('div', { class: 'muted' }, 'Ajuste em Gerência > Finanças.')) : h('div', { class: 'muted conf-ic', style: 'margin-top:6px' }, icon('chave', 16), `Manutenção: R$ ${D.manut || 0}/dia`)];
     }
@@ -820,7 +823,7 @@ export class UI {
   refresh() { this.renderSheet(); if (this.modal) this.renderModal(); }
 
   // ---------- modais ----------
-  showModal(fn) { this.closeModal(); this.modalFn = fn; const m = this.modal = h('div', { class: 'modal-bg pop-in', onclick: e => { if (e.target === this.modal) this.closeModal(); } }); this.root.append(m); this.renderModal(); sound.open(); setTimeout(() => m.classList.remove('pop-in'), 380); }
+  showModal(fn, para = false) { this.closeModal(); this.modalFn = fn; this._para = para; const m = this.modal = h('div', { class: 'modal-bg pop-in', onclick: e => { if (e.target === this.modal) this.closeModal(); } }); this.root.append(m); this.renderModal(); sound.open(); setTimeout(() => m.classList.remove('pop-in'), 380); }
   renderModal() {
     if (!this.modal) return;
     const ae = document.activeElement; if (this.modal.contains(ae) && ae.tagName === 'INPUT') return;
@@ -829,11 +832,12 @@ export class UI {
     const old = this.modal.firstChild, sc = old ? old.scrollTop : 0, ks = old?.querySelector?.('.keep-scroll'), ksc = ks ? ks.scrollTop : 0, kk = old?.className;
     this.modal.replaceChildren(box); box.scrollTop = sc; if (ks && kk === box.className) { const n = box.querySelector('.keep-scroll'); if (n) n.scrollTop = ksc; } // lista do celular não volta ao topo a cada segundo
   }
-  closeModal() { this.modal?.remove(); this.modal = null; this.modalFn = null; this.modalName = null; if (this._demPrev) { this._demPrev = false; this.g.world.hidePreview(); } }
+  closeModal() { this.modal?.remove(); this.modal = null; this._para = false; this.modalFn = null; this.modalName = null; if (this._demPrev) { this._demPrev = false; this.g.world.hidePreview(); } }
   openModal(name, tab) {
     this.tabs = this.tabs || {}; if (tab) this.tabs[name] = tab;
-    const fn = { gerencia: () => this.mGerencia(), equipe: () => this.mEquipe(), metas: () => this.mMetas(), menu: () => this.mMenu(), social: () => mSocial(this), pedido: () => this.mPedido() }[name];
-    this.showModal(fn); this.modalName = name;
+    const fn = { gerencia: () => this.mGerencia(), equipe: () => this.mEquipe(), metas: () => this.mMetas(), menu: () => this.mMenu(), social: () => mSocial(this), pedido: () => this.mPedido(), radio: () => mRadio(this), visita: () => mVisita(this), relatorio: () => mRelatorio(this) }[name];
+    this.showModal(fn, ['radio', 'pedido', 'visita', 'relatorio'].includes(name)); // 1.8.7c: mensagens do rádio param o tempo enquanto abertas
+    this.modalName = name;
   }
   tabBar(name, list) {
     const cur = this.tabs[name] || list[0][0];
@@ -855,7 +859,7 @@ export class UI {
         tiles([tile('people', String(s.stats.visitantesHoje), 'visitantes hoje'), tile('bemestar', pct(s.stats.sat), 'satisfação', s.stats.sat, corBarra(s.stats.sat)), tile('celular', String(notaHoje(s)).replace('.', ','), 'nota online', notaHoje(s) / 5, corBarra(notaHoje(s) / 5)), tile('pata', String(s.animals.length), 'animais'), tile('team', String(s.staff.length), 'funcionários'), tile('escudo', String(s.managers.length), 'subgerentes'), tile('cercaC', String(s.habitats.length), 'recintos')]),
         secao('jornal', 'Acontecimentos recentes'), ...(s.log.length ? s.log.slice(-14).reverse().map(logRow) : [vazio('caderno', 'Nada por aqui ainda', 'Os acontecimentos do parque aparecem nesta lista.')])];
     } else if (tab === 'fin') {
-      const t = s.stats.today, L = { ingressos: ['ingresso', 'Ingressos'], lanches: ['lanche', 'Lanchonetes'], loja: ['loja', 'Loja'], estacionamento: ['carro', 'Estacionamento'], metas: ['trophy', 'Metas e vendas'], salarios: ['pessoa', 'Salários'], comida: ['comida', 'Comida e remédios'], manutencao: ['chave', 'Manutenção'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], treinamento: ['capelo', 'Cursos e entrevistas'], parque: ['arvore', 'Manutenção do parque'], encargos: ['pessoa', 'Encargos'], impostos: ['calculadora', 'Impostos'], reformas: ['martelo', 'Reformas'], licencas: ['cadeado', 'Licenças de espécies'] };
+      const t = s.stats.today, L = { ingressos: ['ingresso', 'Ingressos'], lanches: ['lanche', 'Lanchonetes'], loja: ['loja', 'Loja'], estacionamento: ['carro', 'Estacionamento'], metas: ['trophy', 'Metas e vendas'], premios: ['vip', 'Prêmios de visitas'], multas: ['prancheta', 'Multas'], salarios: ['pessoa', 'Salários'], comida: ['comida', 'Comida e remédios'], manutencao: ['chave', 'Manutenção'], construcao: ['obra', 'Construção'], animais: ['pata', 'Compra de animais'], treinamento: ['capelo', 'Cursos e entrevistas'], parque: ['arvore', 'Manutenção do parque'], encargos: ['pessoa', 'Encargos'], impostos: ['calculadora', 'Impostos'], reformas: ['martelo', 'Reformas'], licencas: ['cadeado', 'Licenças de espécies'] };
       const inc = Object.values(t.inc).reduce((a, b) => a + b, 0), exp = Object.values(t.exp).reduce((a, b) => a + b, 0);
       const P = s.fin?.pendente || { salarios: 0, manutencao: 0 }, dm = (s.clock.day % MES) + 1, mes = Math.floor(s.clock.day / MES) + 1;
       const linha = (k, v, sinal) => h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, icon(L[k]?.[0] || 'coin', 20), L[k]?.[1] || k), h('b', { class: sinal > 0 ? 'pos' : 'neg' }, (sinal > 0 ? '+' : '−') + money(v)));
@@ -1027,6 +1031,15 @@ export class UI {
     if (fil.length) nomes.push(h('span', { class: 'pill bom' }, icon('mamadeira', 14), `${fil.length} filhote${fil.length > 1 ? 's' : ''}: ${fil.map(b => b.name).join(', ')}`));
     return fig('familia', h('b', { class: 'conf-ic' }, icon('coracao', 20), 'Família'), ...lin, nomes.length ? h('div', { class: 'pills', style: 'margin-top:4px' }, ...nomes) : null);
   }
+  // 1.8.7c: gripe no recinto (quem está doente, risco de passar e Quarentena)
+  quarentena(id) { const r = IMP.quarentenar(this.s, id); this.toast(r.msg, r.ok ? 'bom' : 'ruim'); this.refresh(); }
+  gripeCard(hb) {
+    const s = this.s, D = s.animals.filter(a => a.hab === hb.id && IMP.contagioso(s, a)); if (!D.length) return null;
+    const R = IMP.riscoContagio(s, hb), doentes = D.filter(a => a.sick), indo = a => s.staff.some(x => x.task?.type === 'treat' && x.task.target === a.id);
+    return fig('perigo', h('div', { class: 'top' }, h('b', { class: 'conf-ic' }, icon('virus', 20), 'Gripe no recinto'), pill('warn', 'risco ' + R.nivel, R.nivel === 'baixo' ? 'bom' : R.nivel === 'médio' ? 'sol' : 'ruim')),
+      h('div', { class: 'muted', style: 'margin:3px 0 6px' }, `${doentes.length ? `${doentes.length} doente${doentes.length > 1 ? 's' : ''}` : 'Já medicado, mas ainda passa por algumas horas'}. ${R.sujo ? 'Limpar o recinto diminui o risco. ' : ''}${R.cheio ? 'Recinto cheio passa mais rápido: amplie. ' : ''}${R.vac ? 'As Vacinas estão ajudando.' : ''}`),
+      ...doentes.map(a => h('div', { class: 'row' }, h('span', { class: 'conf-ic' }, mini(s, a.sp, 28), a.name), indo(a) ? h('span', { class: 'muted' }, 'veterinário a caminho') : h('button', { class: 'btn sm', onclick: () => this.quarentena(a.id) }, icon('clinica', 16), 'Quarentena'))));
+  }
   // 1.8.7b: "Permitir filhotes" e situação da família no recinto
   filhotesCard(hb) {
     const s = this.s, C = content(s), sps = [...new Set(s.animals.filter(a => a.hab === hb.id).map(a => a.sp))];
@@ -1053,7 +1066,7 @@ export class UI {
         h('div', { style: 'display:flex;gap:6px;margin-top:8px' }, bt('ok', 'Aceitar', () => { const r = PED.aceitar(s, p.id); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) sound.cash(); if (!PED.pendentes(s).length) this.closeModal(); else this.renderModal(); }, '', !!imp, { style: 'flex:1' }),
           bt('x', 'Recusar', () => { PED.recusar(s, p.id); if (!PED.pendentes(s).length) this.closeModal(); else this.renderModal(); }, 'sec', false, { style: 'flex:1' }))); };
     return h('div', {}, topoModal(L.length > 1 ? `${L.length} pedidos` : L[0].tipo === 'resgate' ? 'Pedido de resgate' : 'Pedido de doação', L[0].tipo === 'resgate' ? 'clinica' : 'caixa', 'metas'), ...L.map(card),
-      h('div', { class: 'muted', style: 'text-align:center;margin-top:6px' }, 'Com o app fechado, o subgerente aceita o que couber.'));
+      h('div', { class: 'muted', style: 'text-align:center;margin-top:6px' }, 'Com o app fechado, o subgerente aceita o que couber.'), this.parado ? h('div', { class: 'rd-tempo' }, icon('relogio', 16), 'O tempo volta sozinho quando você responder.') : null);
   }
   // 1.8.7: retrato com cadeado (espécie trancada) e o quadrinho "como liberar" na gaveta de construção
   retLock(sp, size) { const lk = !PG.liberada(this.s, sp); return h('span', { class: 'lockret' + (lk ? ' on' : '') }, mini(this.s, sp, size), lk ? h('i', {}, icon('cadeado', Math.round(size * 0.45))) : null); }
@@ -1085,7 +1098,7 @@ export class UI {
       tg('autoQualidade', 'reciclar', 'Ajuste automático', 'Se o jogo ficar lento, fica mais leve sozinho.', 'Reduz a resolução e depois passa para um perfil mais leve (Máximo → Equilibrado → Leve).'),
       tg('subSoFechado', 'escudo', 'Subgerente só com o jogo fechado', 'Com o jogo aberto, os alertas são seus.', 'Ligado: o subgerente só age enquanto o app está fechado ou o celular bloqueado (e ao avançar o relógio). Desligado: ele age também com o jogo aberto.'),
       tg('selvagem', 'pata', 'Modo selvagem', 'Animais perigosos podem atacar quem entra sem cuidado.', 'Leão, hipopótamo, rinoceronte, elefante e gorila podem atacar quem entra no recinto sem recolhê-los antes nas tocas ou sedá-los. O funcionário fica ferido e 1 dia afastado; ninguém morre. No Modo Tranquilo o animal só ameaça e o serviço atrasa. Desligado: nenhum ataque e os serviços não precisam recolher ninguém. No AO VIVO você é um observador: os animais nunca atacam você.'),
-      tg('pausaAlerta', 'pause', 'Pausar quando surgir alerta', 'Pausa para você ler e decidir.', 'Vale para doença, fome, cerca, portão e fuga. Não pausa no modo AO VIVO.'),
+      tg('pausaAlerta', 'pause', 'Parar o tempo ao responder o rádio', 'O jogo só para com a mensagem aberta.', 'Os alertas chegam pelo rádio e o jogo continua andando. Ao abrir uma mensagem o tempo para, e volta sozinho quando você responde ou fecha. Desligado: o tempo nunca para. No AO VIVO nunca para.'),
       tg('economia', 'folha', 'Economia de calor e bateria', 'O celular esquenta menos.', 'Limita o jogo a 30 quadros por segundo, usa uma resolução um pouco menor e diminui animações e efeitos (gotas, pelo de longe, retratos parados). Desligue para 60 FPS.', () => g.applyEco()),
       tg('telaLigada', 'sun', 'Manter a tela ligada', 'A tela não apaga sozinha.', 'Gasta um pouco mais de bateria.', () => g.wakeSync()),
       tg('emojis', 'feliz', 'Emojis dos personagens', 'Carinhas acima de visitantes e funcionários, de perto e no AO VIVO.', 'Mostram fome, banheiro, cansaço, alegria, bronca, susto e as cenas dos animais. Aparecem só com a câmera perto (e sempre no AO VIVO) e somem ao afastar. Na Economia de calor e bateria aparecem sem animação; no perfil Leve aparecem menos ao mesmo tempo.'),
@@ -1127,7 +1140,7 @@ export class UI {
         : [...c.itens.map(it => h('div', { class: 'conf-ic', style: 'align-items:flex-start;margin:3px 0' }, icon('pata', 14), rico(it))), i ? saibaMais(this, 'nov:' + i, '', ' ') : null])))]; }
     else { const DIC = [['pessoa', 'Você é o gerente. A equipe faz as rotinas sozinha; você cuida das emergências.'], ['energia', 'Construir > Habitat > Construção rápida: escolha o animal e toque no mapa. O jogo monta o recinto inteiro.'], ['lapis', 'Quem quiser desenhar o próprio recinto usa o Desenho livre, planta vegetação do bioma e compra animais.'],
         ['lampada', 'Cada espécie precisa de bioma, espaço, plantas, terreno, barreira e grupo certos. Toque no recinto para ver as sugestões, cada uma com um botão para resolver.'], ['clip', 'Contrate tratador, veterinário, faxineiro e segurança em Equipe > Currículos.'],
-        ['siren', 'Quando algo dá errado aparece um balão no mapa. Toque nele e escolha quem enviar. Com um subgerente, ele despacha sozinho.'], ['lanche', 'Visitantes andam pelos caminhos: coloque lanchonete, mesas, banheiro, loja e placas educativas, e deixe postes, lixeiras e bancos pelo caminho.'],
+        ['radio', 'Quando algo acontece, a equipe chama pelo rádio com respostas prontas, e o jogo não para. O que ficou sem resposta espera no botão Rádio. Com o app fechado, o subgerente responde.'], ['virus', 'Às vezes um animal pega uma gripe que passa para os outros do recinto: use a Quarentena. Recinto limpo, com espaço, e a pesquisa Vacinas ajudam.'], ['prancheta', 'De vez em quando chega um fiscal, uma visita VIP ou o crítico do jornal. Eles avisam 2 horas antes: dá tempo de limpar e consertar.'], ['lanche', 'Visitantes andam pelos caminhos: coloque lanchonete, mesas, banheiro, loja e placas educativas, e deixe postes, lixeiras e bancos pelo caminho.'],
         ['relogio', 'Tempo: 1 dia de jogo = 1 hora real. A noite passa rápido. Avançar o relógio leva até a manhã (para sozinho em emergência). AO VIVO: ande pelo parque em tempo real.'], ['calendario', 'Salários e manutenção são pagos no fechamento do mês (a cada 30 dias). Comida, remédios e consertos são cobrados na hora.'],
         ['moon', 'Com o app fechado o parque continua em tempo real por até 72 h.'], ['montanha', 'Relevo: molde colinas e lagos fundos em Construir > Relevo. Ilhas com fosso e viveiros com tela estão em Construir > Habitat.'], ['caminhao', 'Para mudar um animal de recinto, toque nele e use Mover.'],
         ['map', 'Câmera: arraste um dedo para mover; pinça para aproximar; dois dedos girando para rodar; dois dedos arrastando para cima ou para baixo para inclinar; toque duplo para chegar perto. Os botões redondos fazem o mesmo, e a bússola volta para o norte.'],
@@ -1138,7 +1151,7 @@ export class UI {
   }
   advanceMenu() {
     const s = this.s;
-    this.showModal(() => h('div', {}, topoModal('Avançar relógio', 'relogio', 'gerencia'), h('p', {}, `Agora: ${fmtClock(s.clock.min)}. O tempo é simulado de verdade (os animais comem, a equipe trabalha). Para sozinho se houver fuga, portão aberto ou cerca prestes a ceder.`),
+    this.showModal(() => h('div', {}, topoModal('Avançar relógio', 'relogio', 'gerencia'), h('p', {}, `Agora: ${fmtClock(s.clock.min)}. O tempo é simulado de verdade (os animais comem, a equipe trabalha). O avanço termina antes se chegar uma mensagem no rádio.`),
       h('div', { class: 'items' }, ...[[7, 'Até amanhã de manhã (7h)', 'sun'], [12, 'Até o meio-dia', 'sun'], [18, 'Até o fim da tarde (18h)', 'moon']].map(([hr, l, ic]) => bt(ic, l, () => { this.closeModal(); this.g.advance(hr); })))));
   }
   showReport(rep, title) {
@@ -1189,7 +1202,7 @@ export class UI {
     for (const [id, el] of this.workEls) if (!seen.has(id)) { el.remove(); this.workEls.delete(id); }
   }
   tick(dt = 0.016) {
-    this.updateNextAlert(); this.updateVisita(dt);
+    this.radio.tick(); this.updateVisita(dt);
     this.updateHud(); this.updateAlerts(); this.updateWorkBars(); this.tut.tick();
     (this.emo ||= new Emojis(this)).update(dt); // 1.8.6: emojis acima de visitantes e funcionários
     // sons ligados aos acontecimentos

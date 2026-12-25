@@ -566,7 +566,7 @@ export class World {
         m.compose(new THREE.Vector3(kx, 0.86 + kb, kz), q, kidS); this.vHead.setMatrixAt(n, m);
         this.vBody.setColorAt(n++, col.set(VCOLS[(v.col + 3) % VCOLS.length])); }
     }
-    this.vBody.count = this.vHead.count = n;
+    this.vBody.count = this.vHead.count = n; this.visitaEsp(s);
     this.vBody.instanceMatrix.needsUpdate = this.vHead.instanceMatrix.needsUpdate = true; if (this.vBody.instanceColor) this.vBody.instanceColor.needsUpdate = true;
     // lixo
     const keys = Object.keys(s.litter), sig = keys.length + ':' + keys.slice(0, 5).join(',');
@@ -582,6 +582,22 @@ export class World {
         q.setFromAxisAngle(up, r); sv.set(BL[i + 4], 1, BL[i + 5]); m.compose(p, q, sv); B.setMatrixAt(nb++, m); }
       B.count = nb; B.instanceMatrix.needsUpdate = true; }
     this.updateLight(s, dt);
+  }
+  // 1.8.7c: adereços de quem visita (fiscal: capacete, colete e prancheta; VIP: óculos, cachecol e estrela; crítico: boina e caderno)
+  visitaEsp(s) {
+    const v = s.visitors.find(x => x.esp); let G = this._esp;
+    if (!v) { if (G) { this.scene.remove(G); G.traverse(o => o.geometry?.dispose()); this._esp = null; } return; }
+    if (!G || G.userData.k !== v.espTipo || G.parent !== this.scene) {
+      if (G) { this.scene.remove(G); G.traverse(o => o.geometry?.dispose()); }
+      G = this._esp = new THREE.Group(); G.userData.k = v.espTipo;
+      const add = (g, c, x, y, z, rx = 0) => { const m = new THREE.Mesh(g, this.kit.mat(c)); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = this.hi; G.add(m); return m; };
+      const caixa = (w, h, d) => new THREE.BoxGeometry(w, h, d), cil = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
+      if (v.espTipo === 'inspecao') { add(new THREE.SphereGeometry(0.19, 10, 6, 0, 6.3, 0, 1.57), '#fff3b0', 0, 1.42, 0); add(cil(0.25, 0.25, 0.03, 12), '#fff3b0', 0, 1.42, 0.03); add(cil(0.225, 0.25, 0.5), '#ff8a2a', 0, 0.86, 0); add(cil(0.236, 0.244, 0.07), '#f4f1d0', 0, 0.84, 0); add(caixa(0.24, 0.32, 0.03), '#c98a4b', 0, 0.92, 0.32, -0.5); add(caixa(0.19, 0.25, 0.035), '#fff8e6', 0, 0.925, 0.325, -0.5); }
+      else if (v.espTipo === 'vip') { add(caixa(0.3, 0.07, 0.06), '#1b1b22', 0, 1.42, 0.14); add(new THREE.TorusGeometry(0.17, 0.06, 6, 12).rotateX(1.57), '#e0337a', 0, 1.2, 0); add(cil(0.21, 0.27, 0.85), '#f2c14e', 0, 0.62, 0); add(new THREE.OctahedronGeometry(0.13), '#ffd23f', 0, 1.86, 0).scale.set(1, 1.3, 1); }
+      else { add(new THREE.SphereGeometry(0.2, 10, 6), '#7b2d2d', 0.04, 1.52, 0).scale.set(1.05, 0.42, 1.05); add(cil(0.215, 0.255, 0.7), '#3d3a52', 0, 0.72, 0); add(caixa(0.2, 0.26, 0.04), '#fff8e6', 0.12, 0.95, 0.3, -0.6); add(cil(0.012, 0.012, 0.2, 5), '#e0533a', -0.1, 1.0, 0.34, 0.5); }
+      this.scene.add(G);
+    }
+    const anda = v.route.length; G.position.set(v.x, walkY(s, v.x, v.z) + (anda ? Math.abs(Math.sin(this.t * 9 + s.visitors.indexOf(v))) * 0.05 : 0), v.z); G.rotation.y = v.rot || 0;
   }
   fxSparks(id, person, dt) {
     let p = this.fx.sparks.get(id);

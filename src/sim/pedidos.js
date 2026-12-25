@@ -58,7 +58,7 @@ export function novoPedido(s, tipo = null) {
     const p = { id: P.seq, tipo: t, ...e, de: t === 'doacao' ? ZOOS[hash(P.seq) % ZOOS.length] : RESGATE[hash(P.seq) % RESGATE.length], criado: s.clock.min, expira: s.clock.min + PEDIDOS.validade * DIA };
     P.lista.push(p); P.novo = p.id;
     const S = content(s).species[p.sp];
-    log(s, t === 'doacao' ? `📦 O ${p.de} quer doar 1 ${S.nome.toLowerCase()} (${p.sex === 'M' ? 'macho' : 'fêmea'}) para o seu zoo. Aceita?` : `🚑 ${p.de.charAt(0).toUpperCase() + p.de.slice(1)} resgatou 1 ${S.nome.toLowerCase()} (${p.sex === 'M' ? 'macho' : 'fêmea'}) que precisa de cuidados. Pode ajudar?`, 'bom');
+    log(s, t === 'doacao' ? `📦 O ${p.de} quer doar 1 ${S.nome.toLowerCase()} (${p.sex === 'M' ? 'macho' : 'fêmea'}) para o seu zoo. Aceita?` : `🚑 ${p.de.charAt(0).toUpperCase() + p.de.slice(1)} resgatou 1 ${S.nome.toLowerCase()} (${p.sex === 'M' ? 'macho' : 'fêmea'}) que precisa de cuidados. Pode ajudar?`, 'bom', true);
     return p;
   }
   return null;

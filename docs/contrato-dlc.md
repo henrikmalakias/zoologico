@@ -69,6 +69,7 @@ urso_polar: { nome:'Urso-polar', custo:22000, bioma:'artico', dieta:'Carnívoro'
 },
 ```
 - `vida.gestacao` e `vida.cresce` (opcionais, desde a 1.8.7b): dias de jogo da gestação e do crescimento do filhote até adulto. Sem eles: gestação ≈ 0,6 × `vida.adulto` (2 a 8 dias) e crescimento ≈ 2,5 × `vida.adulto` (10 a 30 dias). Casal, filhotes, doações e resgates funcionam sozinhos para qualquer espécie liberada.
+- `contagio` (opcional, desde a 1.8.7c): facilidade de pegar a gripe que passa no recinto (1 = normal, 0 = não pega). Sem o campo vale 1. Quarentena, animal inquieto, inspeção, VIP, crítico e rádio funcionam sozinhos com qualquer espécie e instalação.
 - `libera` (opcional, desde a 1.8.7): `{ est, pesq, cons, lic }` — a espécie começa trancada e abre com estrelas de reputação (`est`), pontos de pesquisa gastos (`pesq`), pontos de conservação acumulados (`cons`) e licença paga uma vez (`lic`, em R$). Todos opcionais. Sem `libera`, a espécie da DLC já vem liberada. Pontos de conservação por dia saem do `status` da Zoopédia da espécie (Lista Vermelha); sem status, use o campo opcional `conservacao` (pontos por animal bem cuidado por dia, 0 a 0,5).
 - Escalas: `espaco` em blocos (1 bloco = 2 x 2 m) por animal; `apelo` 1–10; `forca` 1–10; idades em dias de jogo (1 dia = 1 hora real).
 - Equilíbrio: custo e apelo coerentes com o base (o rinoceronte custa 18000 com apelo 10; o flamingo 1200 com apelo 6).

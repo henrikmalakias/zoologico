@@ -52,6 +52,7 @@ export function open() { if (!ready()) return; noise({ a: 0.03, d: 0.16, peak: 0
 export function cash() { if (!ready()) return; tone({ type: 'square', f0: 1320, d: 0.07, peak: 0.06, filter: { f: 3000 } }); tone({ type: 'square', f0: 1760, t: 0.07, d: 0.18, peak: 0.06, filter: { f: 3500 } }); }
 export function good() { if (!ready()) return; [523, 659, 784, 1046].forEach((f, i) => tone({ type: 'triangle', f0: f, t: i * 0.09, d: 0.25, peak: 0.1 })); }
 export function bad() { if (!ready()) return; tone({ type: 'sawtooth', f0: 220, f1: 150, d: 0.3, peak: 0.07, filter: { f: 900 } }); }
+export function radio() { if (!ready()) return; noise({ a: 0.005, d: 0.09, peak: 0.05, f: 1800, f1: 2600, q: 1.2 }); tone({ type: 'square', f0: 1180, t: 0.09, d: 0.07, peak: 0.045, filter: { f: 2600 } }); tone({ type: 'square', f0: 1480, t: 0.18, d: 0.09, peak: 0.045, filter: { f: 2800 } }); } // 1.8.7c: bipe do rádio
 export function alarm() { if (!ready()) return; for (let i = 0; i < 3; i++) { tone({ type: 'square', f0: 880, t: i * 0.32, d: 0.14, peak: 0.07, filter: { f: 2200 } }); tone({ type: 'square', f0: 660, t: i * 0.32 + 0.16, d: 0.14, peak: 0.07, filter: { f: 2200 } }); } }
 export function undo() { if (!ready()) return; tone({ type: 'sine', f0: 700, f1: 350, d: 0.18, peak: 0.12 }); }
 

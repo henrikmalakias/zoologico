@@ -14,8 +14,9 @@ import { prepara, carreiraHora, carreiraDia, querSair, magoa, EXP_DIAS, DIA } fr
 import { gastosDia, manutParque, encargosDia, impostoDe, receitaTributavel, reajusteAnual, prepCond } from './gastos.js';
 import { novoProg, progressoDia, progressoMes, checkDesafios, temProjeto, prog } from './progresso.js';
 import { pedidosDia } from './pedidos.js';
+import { novoImpr, imprevistosTick, repImpr } from './imprevistos.js';
 
-export const SCHEMA = 15;
+export const SCHEMA = 16;
 export const SPEEDS = [0, 1, 2, 3]; // multiplicador da velocidade normal
 export const MES = 30;
 // segundos de jogo por segundo real na velocidade normal (depende da hora: dia devagar, noite rápida)
@@ -36,6 +37,7 @@ export function newGame(now = Date.now(), opts = {}) {
     alerts: [], metas: {}, settings: { ...DEFAULT_SETTINGS(), tranquilo: !!opts.tranquilo, fugas: !opts.tranquilo },
     stats: { today: blankDay(), history: [], rep: { animais: 0.3, sustent: 0.6, educacao: 0, experiencia: 0.5, total: 0.35 }, sat: 0.6, visitantesHoje: 0, visitorsIn: 0, mortes: 0, feridos: 0 },
     rua: { proxOnibus: 0 }, social: novoSocial((now % 2147483647) ^ 0x2545f491), log: [], acc: { hour: 0, q: 0, arr: 0 }, fin: { pendente: { salarios: 0, manutencao: 0, parque: 0, encargos: 0 }, meses: [], novo: null }, prog: novoProg(), pedidos: { lista: [], prox: 7, seq: 0, novo: null, feitos: 0 }, // 1.8.7b
+    impr: novoImpr((now % 2147483647) ^ 0x1b873593), // 1.8.7c
   };
   // layout inicial: entrada ao sul e caminhos principais
   s.facilities.push({ id: uid(s), type: 'entrada', tx: 35, ty: 51, pack: 'base' });
@@ -66,7 +68,7 @@ export function step(s, gameMin, ctx) {
   if (isOpen(s)) { s.acc.arr += (arrivalRate(s) * gameMin) / 60; while (s.acc.arr >= 1) { s.acc.arr--; arrive(s, ctx); } }
   updateVisitors(s, gameMin, ctx);
   updateRua(s, gameMin, ctx);
-  if (s.acc.q >= 15) { const q = s.acc.q; s.acc.q = 0; s._qt = (s._qt || 0) + 1; refreshAlerts(s); if ((ctx.abstract && !ctx.noManager) || !s.settings.subSoFechado) managerTick(s, q); socialTick(s, q); }
+  if (s.acc.q >= 15) { const q = s.acc.q; s.acc.q = 0; s._qt = (s._qt || 0) + 1; imprevistosTick(s, q, ctx); refreshAlerts(s); if ((ctx.abstract && !ctx.noManager) || !s.settings.subSoFechado) managerTick(s, q); socialTick(s, q); }
   while (s.acc.hour >= 60) { s.acc.hour -= 60; hourTick(s); }
   const d = Math.floor(s.clock.min / 1440);
   if (d !== s.clock.day) { s.clock.day = d; dayTick(s); }
@@ -107,7 +109,7 @@ export function updateRep(s) {
   r.educacao = clamp((habs.length ? withSign / habs.length : 0) + (temProjeto(s, 'educativo') && habs.length ? 0.1 : 0)); // 1.8.7: Programa educativo
   r.experiencia = s.stats.sat;
   const fug = s.animals.some(a => a.escaped) ? 0.15 : 0;
-  const target = clamp((r.animais + r.sustent + r.educacao + r.experiencia) / 4 - fug + (s.social?.efeito?.rep || 0)); // 1.8.6: nota online de ontem
+  const target = clamp((r.animais + r.sustent + r.educacao + r.experiencia) / 4 - fug + (s.social?.efeito?.rep || 0) + repImpr(s)); // 1.8.6: nota online de ontem
   r.total = clamp(r.total + (target - r.total) * 0.2);
 }
 export function fixedDaily(s) { const C = content(s); return [...s.staff, ...s.managers].reduce((t, p) => t + salarioDia(p), 0) + s.facilities.reduce((t, f) => t + (C.facilities[f.type]?.manut || 0), 0) + encargosDia(s) + manutParque(s); } // 1.8.7: + encargos e manutenção do parque
@@ -126,9 +128,9 @@ function closeMonth(s) {
   if (parque) spend(s, 'parque', parque); if (encargos) spend(s, 'encargos', encargos); if (impostos) spend(s, 'impostos', impostos);
   const fixos = P.salarios + P.manutencao + parque + encargos + impostos;
   const n = Math.max(1, dias.length);
-  const recPrev = ((receitas - dias.reduce((t, d) => t + (d.det.inc.metas || 0), 0)) / n) * MES;
+  const recPrev = ((receitas - dias.reduce((t, d) => t + (d.det.inc.metas || 0) + (d.det.inc.premios || 0), 0)) / n) * MES;
   const rep = { mes, receitas, consumo, fixos, salarios: P.salarios, manutencao: P.manutencao, parque, encargos, impostos, tributavel, saldo: receitas - consumo - fixos, visitantes, cat, caixa: s.money,
-    previsao: { receitas: recPrev, consumo: ((consumo - (cat.construcao || 0) - (cat.animais || 0) - (cat.reformas || 0) - (cat.licencas || 0)) / n) * MES, fixos: fixedDaily(s) * MES + impostoDe(s, (receitaTributavel(dias) / n) * MES) } };
+    previsao: { receitas: recPrev, consumo: ((consumo - (cat.construcao || 0) - (cat.animais || 0) - (cat.reformas || 0) - (cat.licencas || 0) - (cat.multas || 0)) / n) * MES, fixos: fixedDaily(s) * MES + impostoDe(s, (receitaTributavel(dias) / n) * MES) } };
   rep.previsao.saldo = rep.previsao.receitas - rep.previsao.consumo - rep.previsao.fixos;
   s.fin.meses.push(rep); if (s.fin.meses.length > 24) s.fin.meses.shift();
   s.fin.pendente = { salarios: 0, manutencao: 0, parque: 0, encargos: 0 }; s.fin.novo = mes; s.fin.pagoFech = fixos; s.fin.pagoCat = { salarios: P.salarios, manutencao: P.manutencao, parque, encargos, impostos };

@@ -5,6 +5,8 @@ import { content, papel } from '../content/registry.js';
 import { clamp, log } from './util.js';
 import { tileToWorld, accessTile } from './grid.js';
 import { spend } from './staff.js';
+import { curou } from './imprevistos.js';
+import { noticia } from './social.js';
 
 export const GRAVE = 0.4; // saúde abaixo disto: caso grave (internação); a partir disto: remédio por dardo
 export const isClinica = (s, f) => f.type === 'clinica' || papel(content(s), f.type) === 'clinica';
@@ -25,10 +27,11 @@ export function clinicaPara(s, a, pref) {
   return L.sort((x, y) => Math.hypot(centroClinica(x).x - a.x, centroClinica(x).z - a.z) - Math.hypot(centroClinica(y).x - a.x, centroClinica(y).z - a.z))[0];
 }
 // o que acontece ao tratar este animal agora (para o alerta, o despacho e o subgerente)
-export function tratamento(s, a, pref) {
+// quar (1.8.7c): Quarentena — interna mesmo o caso leve, para a doença não passar para os outros
+export function tratamento(s, a, pref, quar = false) {
   if (!a) return { ok: false, msg: 'Animal não encontrado.' };
   if (a.internado) return { ok: false, msg: `${a.name} já está internado(a).` };
-  const modo = modoTratamento(a);
+  const modo = quar && !a.escaped ? 'internar' : modoTratamento(a);
   if (modo === 'dardo') return { ok: true, modo };
   if (!clinicas(s).length) return { ok: false, modo, semClinica: true, msg: `Caso grave (saúde ${Math.round(a.health * 100)}%): precisa de internação. Construa uma Clínica veterinária em Construir > Instalações.` };
   const f = clinicaPara(s, a, pref);
@@ -37,12 +40,14 @@ export function tratamento(s, a, pref) {
 }
 // dias de internação conforme a saúde na chegada: 1 a 3
 export const diasInternacao = a => (a.health < 0.15 ? 3 : a.health < 0.28 ? 2 : 1);
-export function internar(s, a, f) {
-  const dias = diasInternacao(a), c = centroClinica(f);
+export function internar(s, a, f, quar = false) {
+  const h0 = s.habitats.find(h => h.id === a.hab), dias = quar ? Math.max(1, a.health < GRAVE ? diasInternacao(a) : 1) : diasInternacao(a), c = centroClinica(f);
+  curou(s, a, true); a.inq = null; if (quar) a.quar = 1; else delete a.quar;
   Object.assign(a, { carriedBy: 0, sedated: false, sedAte: 0, sick: false, habOrig: a.hab, hab: 0, internado: f.id, intAte: s.clock.min + dias * 1440, intDias: dias,
     x: c.x, z: c.z, st: 'idle', stT: 1, tgt: null, wp: null, toca: null, tree: null, preso: false, guard: false, cy: 0, jy: 0, asleep: false });
   spend(s, 'comida', 250 * dias);
-  log(s, `${a.name} foi internado(a) na ${content(s).facilities[f.type]?.nome || 'clínica'} por ${dias} dia${dias > 1 ? 's' : ''} de jogo.`, 'info');
+  if (quar) { log(s, `🏥 ${a.name} está em quarentena na clínica por ${dias} dia${dias > 1 ? 's' : ''} de jogo. A doença não passa mais dali.`, 'bom'); noticia(s, 'quarentena', { sp: a.sp, nome: a.name, recinto: h0?.name }); }
+  else log(s, `${a.name} foi internado(a) na ${content(s).facilities[f.type]?.nome || 'clínica'} por ${dias} dia${dias > 1 ? 's' : ''} de jogo.`, 'info');
 }
 // a cada passo, para quem está internado: bem cuidado, sem fome nem sede, recuperando; na data marcada, alta
 export function tickInternado(s, a, S, gameMin) {
@@ -58,7 +63,7 @@ export function alta(s, a, S) {
   if (!h) { if (!a._semHab) log(s, `${a.name} recebeu alta, mas não há habitat para voltar. Construa um habitat.`, 'ruim'); a._semHab = true; a.intAte = s.clock.min + 1440; return; }
   const p = tileToWorld(h.gateIn[0], h.gateIn[1]);
   Object.assign(a, { hab: h.id, internado: null, habOrig: null, intAte: 0, intDias: 0, x: p.x, z: p.z, st: 'idle', stT: 2, tgt: null, wp: null, health: Math.max(a.health, 0.85), sick: false });
-  a.stress = clamp(a.stress + 0.1);
+  delete a.quar; a.stress = clamp(a.stress + 0.1);
   log(s, `${a.name} recebeu alta e voltou ao ${h.name}.`, 'bom');
 }
 // ponto onde o veículo para (lado do caminho)

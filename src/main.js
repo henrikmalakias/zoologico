@@ -12,11 +12,13 @@ import * as RAP from './sim/rapido.js';
 import * as OB from './sim/obras.js';
 import * as FIL from './sim/filhotes.js';
 import * as PED from './sim/pedidos.js';
+import * as IMP from './sim/imprevistos.js';
+import * as RAD from './sim/radio.js';
 import * as DEM from './sim/demolir.js';
 import { obraTick } from './sim/obras.js';
 import { hire, simulateAbstract } from './sim/core.js';
 import * as SOC from './sim/social.js';
-import { dispatch, refreshAlerts, startTask, orderTransfer, ALERT_INFO, alertTargetName, atacarFuncionario } from './sim/staff.js';
+import { dispatch, refreshAlerts, startTask, orderTransfer, atacarFuncionario } from './sim/staff.js';
 import { library } from './render/world.js';
 import { startEscape, habById } from './sim/animals.js';
 import * as V from './sim/visita.js';
@@ -63,25 +65,18 @@ class Game {
     if (this.state.settings.economia !== false && t - this.last < 30) { requestAnimationFrame(t2 => this.frame(t2)); return; } // 30 FPS: metade do trabalho da GPU, bem menos calor
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
     const s = this.state, now = Date.now();
-    const factor = this.live ? 1 : SPEEDS[s.clock.speed] * timeFactor(s);
+    const factor = this.live ? 1 : this.ui.parado ? 0 : SPEEDS[s.clock.speed] * timeFactor(s);
     if (factor > 0) {
       const ctx = { abstract: false, realDt: dt, moveMul: this.live ? 1 : Math.min(3, Math.max(1, factor / 24)), now };
       this.world.moveMul = ctx.moveMul; // 1.8.4: o Ultra escolhe passo/trote/galope pela velocidade relativa
       step(s, (dt * factor) / 60, ctx);
       if (ctx.ataques?.length && !ctx.ataques[0].manso) try { navigator.vibrate?.([200, 80, 200]); } catch (e) {}
     }
-    // alerta novo com o jogo aberto: pausa para o jogador ler (não no AO VIVO)
-    const ids = new Set(s.alerts.map(a => a.id)), fresh = this._alertIds ? s.alerts.filter(a => !this._alertIds.has(a.id)) : [];
-    this._alertIds = ids;
-    if (fresh.length && factor > 0 && !this.live && !document.hidden && s.settings.pausaAlerta) {
-      s.clock.speed = 0;
-      this.ui.toast(`⏸ Jogo pausado: ${ALERT_INFO[fresh[0].type].nome} — ${alertTargetName(s, fresh[0])}. Toque no alerta no mapa para agir.`, 'perigo');
-    }
+    // 1.8.7c: alerta novo não pausa mais o jogo; quem avisa é o rádio da equipe (ui/radio.js). O tempo só para com a mensagem aberta (ui.parado)
     s.clock.lastRealTs = now;
     this.slow += dt;
-    if (this.slow > 1) { this.slow = 0; hiringTick(s, now); obraTick(s, now); this.ui.slowTick(); if (s.fin?.novo && !this.ui.modal) { s.fin.novo = null; this.ui.showMonth(s.fin.meses[s.fin.meses.length - 1]); }
-      else if (s.pedidos?.novo && !this.ui.modal && !this.live) { s.pedidos.novo = null; if (s.pedidos.lista.length) { this.ui.openModal('pedido'); if (s.settings.pausaAlerta && s.clock.speed > 0) { s.clock.speed = 0; this.ui.toast('⏸ Jogo pausado: chegou um pedido.', 'info'); } } } /* 1.8.7b */ }
-    for (const e of s._events.splice(0)) if (e.kind !== 'info') this.ui.toast(e.msg, e.kind);
+    if (this.slow > 1) { this.slow = 0; hiringTick(s, now); obraTick(s, now); this.ui.slowTick(); if (s.fin?.novo && !this.ui.modal) { s.fin.novo = null; this.ui.showMonth(s.fin.meses[s.fin.meses.length - 1]); } if (s.pedidos?.novo) s.pedidos.novo = null; /* 1.8.7c: o pedido chega pelo rádio */ }
+    for (const e of s._events.splice(0)) if (e.kind !== 'info' && !e.radio) this.ui.toast(e.msg, e.kind);
     this.controls.update(dt);
     this.world.update(s, dt);
     this.ui.tick(dt);
@@ -109,7 +104,7 @@ class Game {
   undoLast() {
     const u = this.undoInfo; if (!u || Date.now() - u.at > 60000) { this.undoInfo = null; return; }
     const s = deserialize(u.data); s._events = []; s.clock.lastRealTs = Date.now(); s.clock.speed = this.state.clock.speed;
-    s.settings = { ...this.state.settings }; seedCrowd(s); this.state = s; this._alertIds = null; this.undoInfo = null;
+    s.settings = { ...this.state.settings }; seedCrowd(s); this.state = s; this.undoInfo = null;
     this.world.cache.hver = -1; this.controls.live.hab = 0; this.ui.closeSheet(); this.ui.hideConfirm(); if (!this.ui.el.drawer.classList.contains('hidden')) this.ui.renderDrawer();
     sound.undo(); this.ui.toast(`Desfeito: ${u.label}.`, 'bom');
   }
@@ -184,7 +179,7 @@ class Game {
   async newGame(opts = {}) { await backup(this.state, 'antes-novo-jogo'); const q = this.state.settings; const s = newGame(Date.now(), opts); Object.assign(s.settings, { quality: q.quality, autoQualidade: q.autoQualidade, mostrarFps: q.mostrarFps, telaLigada: q.telaLigada, economia: q.economia, subSoFechado: q.subSoFechado, pausaAlerta: q.pausaAlerta, som: q.som, volume: q.volume, ambiente: q.ambiente }); this.replaceState(s); this.undoInfo = null; this.ui.closeModal(); this.ui.tut.restart(); this.ui.welcome(); }
   replaceState(s) {
     sound.configure(s.settings);
-    s._events = []; s.clock.lastRealTs = Date.now(); this.state = s; this._alertIds = null; if (this.controls) this.controls.live.hab = 0;
+    s._events = []; s.clock.lastRealTs = Date.now(); this.state = s; if (this.controls) this.controls.live.hab = 0;
     this.world.setQuality(s.settings.quality === this.world.q ? (s.settings.quality === 'baixo' ? 'alto' : 'baixo') : s.settings.quality);
     this.world.setQuality(s.settings.quality, s); this.world.setEco(s.settings.economia !== false); this.controls.world = this.world; this.world.resize(); this.save();
   }
@@ -214,5 +209,5 @@ class Game {
 const vnum = v => String(v).split('.').map(p => { const m = /^(\d+)([a-z]?)$/.exec(p); return m ? +m[1] + (m[2] ? (m[2].charCodeAt(0) - 96) / 100 : 0) : 0; }); // 1.7.2b > 1.7.2a > 1.7.2
 const cmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 
-const game = new Game(); window.__game = game; window.__retratos = RET; window.__sound = sound; window.__api = { ...B, FIL, PED, SOC, tileToWorld, seedCrowd, sim: (s, min) => simulateAbstract(s, min, { now: Date.now() }), RAP, OB, DEM, V, content, distributeFurniture, hire, dispatch, refreshAlerts, startTask, library, orderTransfer, atacar: (s, st, a) => atacarFuncionario(s, st, a, false), fuga: (s, a) => { const h = s.habitats.find(x => x.id === a.hab), C = content(s); startEscape(s, a, h, C.species[a.sp], C.fences[h.fence]); } };
+const game = new Game(); window.__game = game; window.__retratos = RET; window.__sound = sound; window.__api = { ...B, FIL, PED, IMP, RAD, SOC, tileToWorld, seedCrowd, sim: (s, min) => simulateAbstract(s, min, { now: Date.now() }), RAP, OB, DEM, V, content, distributeFurniture, hire, dispatch, refreshAlerts, startTask, library, orderTransfer, atacar: (s, st, a) => atacarFuncionario(s, st, a, false), fuga: (s, a) => { const h = s.habitats.find(x => x.id === a.hab), C = content(s); startEscape(s, a, h, C.species[a.sp], C.fences[h.fence]); } };
 game.start().catch(e => { console.error(e); const b = document.getElementById('boot'); if (b) b.textContent = 'Erro ao iniciar: ' + e.message; });

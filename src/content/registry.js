@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.7b';
+export const APP_VERSION = '1.8.7c';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,15 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.7c', data: '25/12/2026', titulo: 'Versão 1.8.7c: rádio da equipe e imprevistos', itens: [
+    'Rádio da equipe: os alertas não pausam mais o jogo. Alguém da equipe chama pelo rádio com uma frase curta e respostas prontas. O tempo só para quando você abre uma mensagem e volta sozinho assim que você decide. O que ficou sem resposta espera no botão Rádio (dá para mudar em Configurações)',
+    'Gripe que passa: às vezes um animal fica doente e a gripe pega nos outros do mesmo recinto (sujo ou cheio passa mais rápido; as Vacinas ajudam). Use a Quarentena: o doente vai para a clínica e a gripe para de passar',
+    'Fuga com sinal: antes de fugir o animal fica inquieto, e o rádio diz o motivo (cerca gasta, fome, sede, sujeira, estresse). Resolva a tempo e ele não foge. Se fugir, uma seta na borda da tela mostra para onde ele foi',
+    'Inspeção: um fiscal anda pelo zoo e dá nota de 1 a 5, com relatório. Nota alta dá prêmio e reputação; nota baixa, multa',
+    'Visita VIP com um pedido (ver uma espécie, lanche sem fila ou banheiro limpo) e crítico do jornal, que escreve uma matéria boa ou ruim. Eles avisam 2 horas antes',
+    'São raros: um imprevisto a cada 5 dias de jogo, mais ou menos. No Modo Tranquilo são mais leves: a gripe passa devagar, não há multa nem fuga, e as visitas são boazinhas',
+    'Rede social e jornal noticiam tudo. Com o app fechado, o subgerente cuida dos imprevistos conforme a habilidade dele',
+  ] },
   { versao: '1.8.7b', data: '18/12/2026', titulo: 'Versão 1.8.7b: filhotes, doações e resgates', itens: [
     'Casal e gestação: um macho e uma fêmea adultos e bem cuidados no mesmo recinto podem ter filhote. A fêmea fica grávida por 2 a 8 dias de jogo (elefante mais tempo, flamingo menos) e a ficha mostra quanto falta',
     'Filhote cresce em 3 fases (bebê, jovem e adulto) e vira adulto em 10 a 30 dias de jogo, conforme a espécie. A ficha mostra a mãe, o pai e os filhotes',

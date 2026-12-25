@@ -1,7 +1,8 @@
+import { content } from '../src/content/registry.js';
 import { newGame, step, hire, genCandidate, simulateAbstract } from '../src/sim/core.js';
 import { placeHabitat, placePlant, buyAnimal, paintTerrain, sculpt, placeFacility } from '../src/sim/build.js';
 import { dispatch, refreshAlerts, orderTransfer, taskName } from '../src/sim/staff.js';
-import { suitability, hourlyAnimals } from '../src/sim/animals.js';
+import { suitability, hourlyAnimals, startEscape } from '../src/sim/animals.js';
 import { heightAt, waterDepth, walkY, tileToWorld } from '../src/sim/grid.js';
 import { serialize, deserialize } from '../src/save/save.js';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok - ' : 'FALHOU: ') + m); if (!c) fails++; };
@@ -29,7 +30,7 @@ ok(suitability(s, viv, 'macaco').parts.cerca === 1, 'viveiro com tela segura mac
 const fer = placeHabitat(s, 25, 26, 34, 34, 'savana', 'ferro').hab; for (let i = 0; i < 3; i++) buyAnimal(s, 'leao', 28, 29);
 fer.fenceHp = 0.2; for (const a of s.animals) if (a.hab === fer.id) a.stress = 1;
 const ctx = { abstract: false, realDt: 1 / 30, moveMul: 1, now }; s._ctx = ctx;
-let tries = 0; while (!s.animals.some(a => a.escaping) && tries++ < 400) hourlyAnimals(s);
+let tries = 0; while (!s.animals.some(a => a.escaping) && tries++ < 400) { hourlyAnimals(s); const q = s.animals.find(a => a.inq); if (q) { const h = s.habitats.find(x => x.id === q.hab); q.inq = null; startEscape(s, q, h, content(s).species[q.sp], content(s).fences[h.fence]); } } // 1.8.7c: antes de fugir o animal fica inquieto (aqui o prazo acaba na hora)
 const esc = s.animals.find(a => a.escaping); ok(!!esc, 'fuga iniciada: modo ' + esc?.escaping.mode);
 for (let i = 0; i < 30 * 30 && esc?.escaping; i++) step(s, ctx.realDt * 24 / 60, ctx);
 ok(esc && !esc.escaping && esc.escaped, 'animação de fuga concluída, animal do lado de fora');
