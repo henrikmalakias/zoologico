@@ -7,23 +7,39 @@ import { MAP, TILE, HALF, CW, heightAt, AREAS, idx } from '../sim/grid.js';
 const BASE = './ultra/';
 export const LAYERS = ['g', 'd', 's', 'm', 'r', 'p', 'w'];
 const ALIAS = { q: 'd', c: 'p', k: 'p' }; // caminhos de terra e de cimento usam a textura de terra e de pedra
-const ROUGH = [0.95, 0.92, 0.9, 0.7, 0.85, 0.8, 0.6];
 
 // ---------- carregamento ----------
 const img = url => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = url; });
-async function arrayTexture(kind, size, srgb) {
+async function arrayTexture(kind, size, srgb, an) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: true });
   const data = new Uint8Array(size * size * 4 * LAYERS.length);
   const ims = await Promise.all(LAYERS.map(k => img(`${BASE}terreno/${k}_${kind}.jpg`)));
   ims.forEach((im, i) => { g.drawImage(im, 0, 0, size, size); data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); });
   const t = new THREE.DataArrayTexture(data, size, size, LAYERS.length);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = an; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
   return t;
 }
-export async function loadTerrainArrays() {
-  const [cor, nor] = await Promise.all([arrayTexture('cor', 512, true), arrayTexture('nor', 512, false)]);
+export async function loadTerrainArrays(max = true) { // Equilibrado: leitura mais simples do chão visto de lado (o relevo fino quase não aparece)
+  const [cor, nor] = await Promise.all([arrayTexture('cor', 512, true, max ? 4 : 2), arrayTexture('nor', 512, false, max ? 4 : 1)]);
   return { cor, nor };
+}
+
+// ---------- luz do céu barata (1.8.7e) ----------
+// Chão, capim, plantas e cercas são foscos: em vez de ler o mapa de reflexos do céu em cada ponto (caro), usam a mesma luz resumida em
+// 9 números (harmônicos esféricos) calculados uma vez por céu. A cor é a mesma; o celular trabalha bem menos.
+export const CEU = { sh: { value: Array.from({ length: 9 }, (_, i) => new THREE.Vector3().setScalar(i ? 0 : 2.6)) }, rot: { value: new THREE.Vector2(1, 0) }, k: { value: 0.5 } };
+export function shDoCeu(t) { // imagem HDR 360° -> 9 coeficientes de cor
+  const { data, width: W, height: H } = t.image, meio = data instanceof Uint16Array, v = i => (meio ? THREE.DataUtils.fromHalfFloat(data[i]) : data[i]), n = data.length / (W * H), c = Array.from({ length: 9 }, () => new THREE.Vector3()), pas = Math.max(1, Math.floor(W / 128));
+  for (let y = 0; y < H; y += pas) { const el = (0.5 - (y + pas / 2) / H) * Math.PI, ce = Math.cos(el), dy = Math.sin(el), w = ce * (Math.PI * pas / H) * (2 * Math.PI * pas / W); for (let x = 0; x < W; x += pas) { const a = ((x + pas / 2) / W - 0.5) * 2 * Math.PI, dx = ce * Math.cos(a), dz = ce * Math.sin(a), k = (y * W + x) * n, R = v(k) * w, G = v(k + 1) * w, B = v(k + 2) * w;
+    const Y = [0.282095, 0.488603 * dy, 0.488603 * dz, 0.488603 * dx, 1.092548 * dx * dy, 1.092548 * dy * dz, 0.315392 * (3 * dz * dz - 1), 1.092548 * dx * dz, 0.546274 * (dx * dx - dy * dy)]; for (let i = 0; i < 9; i++) { c[i].x += R * Y[i]; c[i].y += G * Y[i]; c[i].z += B * Y[i]; } } }
+  return c;
+}
+export function luzCeu(s) { // acrescenta a luz do céu num material fosco (Lambert)
+  Object.assign(s.uniforms, { shCeu: CEU.sh, rotCeu: CEU.rot, kCeu: CEU.k });
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 shCeu[9]; uniform vec2 rotCeu; uniform float kCeu;')
+    .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+      { vec3 nC = inverseTransformDirection(normal, viewMatrix); nC = vec3(nC.x * rotCeu.x - nC.z * rotCeu.y, nC.y, nC.x * rotCeu.y + nC.z * rotCeu.x); irradiance += max(vec3(0.0), shGetIrradianceAt(nC, shCeu)) * kCeu * 0.94; }`);
 }
 
 // ---------- terreno ----------
@@ -32,49 +48,63 @@ export function terrainData() {
   const t = new THREE.DataTexture(new Uint8Array(MAP * MAP * 4), MAP, MAP, THREE.RGBAFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
+export const jeitoGrama = b => (/savana|deserto|seco/.test(b || '') ? 1 : 2);
 export function fillTerrainData(tex, s) {
-  const a = AREAS[s.areaLevel], d = tex.image.data;
+  const a = AREAS[s.areaLevel], d = tex.image.data, BIO = {}; for (const h of s.habitats || []) BIO[h.id] = jeitoGrama(h.biome);
   for (let y = 0; y < MAP; y++) for (let x = 0; x < MAP; x++) {
     const i = idx(x, y), k = i * 4; d[k] = Math.max(0, LAYERS.indexOf(ALIAS[s.terrain[i]] || s.terrain[i]));
     d[k + 1] = x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 ? 0 : 255;
+    d[k + 2] = (BIO[s._occ?.hab[i]] || 0) * 60; d[k + 3] = { k: 60, c: 120, q: 180, p: 240 }[s.terrain[i]] || 0; // 1.8.7e: B = jeito da grama (0 parque, 1 seca, 2 mata), A = tipo de caminho
   }
   tex.needsUpdate = true;
 }
+let _rui; const ruido = () => { if (_rui) return _rui; const n = 128, a = new Uint8Array(n * n * 4); let s = 9176; for (let i = 0; i < a.length; i++) { s = (s * 16807) % 2147483647; a[i] = (s >> 8) & 255; } _rui = new THREE.DataTexture(a, n, n, THREE.RGBAFormat); _rui.wrapS = _rui.wrapT = THREE.RepeatWrapping; _rui.minFilter = _rui.magFilter = THREE.LinearFilter; _rui.needsUpdate = true; return _rui; };
 export function terrainMaterial(arr, data) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { tCor: { value: arr.cor }, tNor: { value: arr.nor }, tData: { value: data }, uRough: { value: ROUGH } });
+  const m = new THREE.MeshLambertMaterial();
+  m.onBeforeCompile = sh => { luzCeu(sh);
+    Object.assign(sh.uniforms, { tCor: { value: arr.cor }, tNor: { value: arr.nor }, tData: { value: data }, tRui: { value: ruido() } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray;
-      uniform sampler2DArray tCor; uniform sampler2DArray tNor; uniform sampler2D tData; uniform float uRough[7];
+      uniform sampler2DArray tCor; uniform sampler2DArray tNor; uniform sampler2D tData;
       varying vec3 vWP; varying vec3 vWN;
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+      uniform sampler2D tRui; float vn(vec2 p){ vec2 i = floor(p), f = fract(p); return textureLod(tRui, (i + f*f*(3.0-2.0*f) + 0.5) / 128.0, 0.0).r; } // 1.8.7e: ruído lido de uma textura pequena (antes eram 4 contas de seno por leitura)
       vec4 tile(ivec2 c){ c = clamp(c, ivec2(0), ivec2(${MAP - 1})); return texelFetch(tData, c, 0); }
-      vec3 gAlb; vec3 gNor; float gRgh; float gLock;
+      vec3 gAlb; vec3 gNor; float gLock;
       void terr(){
         vec2 t = (vWP.xz + ${HALF.toFixed(1)}) / ${TILE.toFixed(1)} - 0.5;
-        t += (vec2(vn(vWP.xz * 1.3), vn(vWP.xz * 1.3 + 17.0)) - 0.5) * 0.45; // bordas orgânicas
+        ivec2 c0 = ivec2(floor(t)); float cam = step(0.1, max(max(tile(c0).a, tile(c0 + ivec2(1, 0)).a), max(tile(c0 + ivec2(0, 1)).a, tile(c0 + ivec2(1, 1)).a)));
+        t += (vec2(vn(vWP.xz * 1.3), vn(vWP.xz * 1.3 + 17.0)) - 0.5) * mix(0.45, 0.07, cam); // bordas orgânicas; a do caminho é quase reta
         vec2 i0 = floor(t); vec2 f = smoothstep(0.15, 0.85, fract(t));
         vec2 uv = vec2(vWP.x, -vWP.z) / 3.0;
         vec2 uv2 = uv * 0.37 + 0.31;
-        gAlb = vec3(0.0); gNor = vec3(0.0); gRgh = 0.0; gLock = 0.0;
+        gAlb = vec3(0.0); gNor = vec3(0.0); gLock = 0.0;
+        float wS = 0.0, wM = 0.0, wG = 0.0, wK = 0.0, wP = 0.0, wQ = 0.0, longeT = smoothstep(22.0, 75.0, distance(cameraPosition, vWP));
+        vec4 dA = tile(ivec2(i0)); bool igual = dA == tile(ivec2(i0) + ivec2(1, 0)) && dA == tile(ivec2(i0) + ivec2(0, 1)) && dA == tile(ivec2(i0) + ivec2(1, 1)); // 1.8.7e: 4 blocos iguais = 1 leitura em vez de 4
         for (int k = 0; k < 4; k++) {
-          ivec2 o = ivec2(k & 1, k >> 1);
-          float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
+          if (igual && k > 0) break; ivec2 o = ivec2(k & 1, k >> 1);
+          float w = igual ? 1.0 : (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y);
           if (w < 0.001) continue;
           vec4 d = tile(ivec2(i0) + o); float L = floor(d.r * 255.0 + 0.5);
-          vec3 a = mix(texture(tCor, vec3(uv, L)).rgb, texture(tCor, vec3(uv2, L)).rgb, 0.35);
-          gAlb += a * w; gNor += (texture(tNor, vec3(uv, L)).xyz * 2.0 - 1.0) * w;
-          gRgh += uRough[int(L)] * w; gLock += d.g * w;
+          vec3 a = mix(texture(tCor, vec3(uv, L)).rgb, texture(tCor, vec3(uv2, L)).rgb, 0.35 + 0.45 * longeT); float B = floor(d.b * 255.0 / 60.0 + 0.5), P = floor(d.a * 255.0 / 60.0 + 0.5);
+          if (L < 0.5) { float l = dot(a, vec3(0.3, 0.55, 0.15)); vec3 alvo = B > 1.5 ? vec3(0.40, 0.72, 0.20) : B > 0.5 ? vec3(0.98, 0.80, 0.33) : vec3(0.50, 0.80, 0.26); a = mix(a, alvo * l * 1.55, 0.72); wG += w; } // 1.8.7e: grama do parque verde, savana dourada, mata verde-escura
+          else if (B > 1.5 && L < 3.5) a *= vec3(0.86, 0.90, 0.80);
+          if (P > 0.5) { wP += w; if (P < 2.5) { wK += w; float l = dot(a, vec3(0.3, 0.55, 0.15)); a = (P < 1.5 ? vec3(0.80, 0.69, 0.52) : vec3(0.70, 0.67, 0.61)) * (0.62 + 0.75 * l); } else if (P < 3.5) a *= vec3(1.30, 1.12, 0.90); else a *= vec3(1.45, 1.35, 1.18); }
+          gAlb += a * w; if (longeT < 0.7) gNor += (texture(tNor, vec3(uv, L)).xyz * 2.0 - 1.0) * w; else gNor.z += w; // de longe o relevo do chão nem aparece
+          gLock += d.g * w;
         }
-        gAlb *= 0.88 + 0.24 * vn(vWP.xz * 0.08); // variação grande para esconder a repetição
-        gAlb *= 1.0 - 0.45 * gLock;
+        float g1 = vn(vWP.xz * 0.08), g2 = vn(vWP.xz * 0.31 + 9.0), g3 = vn(vWP.xz * 1.9 + 4.0); gAlb *= 0.86 + 0.18 * g1 + 0.10 * g2; // variação grande para esconder a repetição
+        gAlb = mix(gAlb, gAlb * vec3(1.22, 1.06, 0.72), wG * smoothstep(0.35, 0.9, g2 * 0.5 + g1 * 0.5) * 0.45); gAlb = mix(gAlb, gAlb * vec3(0.70, 0.86, 0.62), wG * smoothstep(0.4, 1.0, 1.0 - g2) * 0.45);
+        if (wP > 0.02) { // calçamento: lajes de 1 m e meio-fio de pedra clara na borda
+          if (wK > 0.3) { vec2 q = vWP.xz; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 fq = abs(fract(q) - 0.5), id = floor(q); float jt = smoothstep(0.455, 0.485, max(fq.x, fq.y)) * (1.0 - 0.8 * longeT); gAlb *= mix(0.92 + 0.16 * h21(id), 0.62, jt * smoothstep(0.55, 0.8, wP)); }
+          float bd = smoothstep(0.40, 0.46, wP) * (1.0 - smoothstep(0.62, 0.68, wP)), pd = vn(vWP.xz * 3.2); gAlb = mix(gAlb, vec3(0.62, 0.54, 0.42) * (0.72 + 0.55 * pd) * (0.55 + 0.45 * smoothstep(0.18, 0.4, pd)), bd * 0.85); gAlb *= 1.0 - 0.35 * smoothstep(0.22, 0.40, wP) * (1.0 - smoothstep(0.40, 0.46, wP)); }
+        { float mo = 1.0 - smoothstep(-0.16, 0.03, vWP.y + (g3 - 0.5) * 0.05), fu = 1.0 - smoothstep(-1.5, -0.15, vWP.y); vec3 areia = vec3(0.56, 0.45, 0.28) * (0.75 + 0.45 * g3); // margem: areia molhada; fundo do lago: areia clara que some no azul
+          gAlb = mix(gAlb, areia * mix(1.0, 0.55, smoothstep(0.35, 0.8, mo)), mo * 0.85 * (1.0 - wP)); gAlb *= mix(vec3(1.0), vec3(0.35, 0.55, 0.60), fu); }
+        gAlb *= 0.92 - 0.41 * gLock;
       }`)
       .replace('#include <map_fragment>', 'terr(); diffuseColor.rgb *= gAlb;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRgh;')
       .replace('#include <normal_fragment_maps>', `{
         vec3 N = normalize(vWN); vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x); vec3 B = cross(N, T);
         vec3 tn = normalize(vec3(gNor.xy * 1.2, max(0.2, gNor.z)));
@@ -101,7 +131,7 @@ const domeVS = `varying vec3 vDir; void main(){ vDir = normalize((modelMatrix * 
 const domeFS = hdr => `uniform sampler2D tA; uniform sampler2D tB; uniform float uMix; uniform float uRot; uniform float uGain; varying vec3 vDir;
   vec2 eq(vec3 d){ return vec2(atan(d.z, d.x) * 0.15915494 + 0.5 + uRot, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5); }
   void main(){ vec3 d = normalize(vDir); vec2 uv = eq(d); uv.x = fract(uv.x);
-    vec3 c = mix(texture2D(tA, uv).rgb, texture2D(tB, uv).rgb, uMix) * uGain;
+    vec3 c = mix(textureLod(tA, uv, 0.0).rgb, textureLod(tB, uv, 0.0).rgb, uMix) * uGain;
     gl_FragColor = vec4(c, 1.0);
 ${hdr ? '' : '#include <colorspace_fragment>'}
 }`;
@@ -111,7 +141,7 @@ export class UltraSky {
     this.r = renderer; this.scene = scene; this.meta = meta; this.tex = {}; this.hdr = {}; this.loading = new Set();
     const mk = hdr => new THREE.ShaderMaterial({ vertexShader: domeVS, fragmentShader: domeFS(hdr), side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { tA: { value: null }, tB: { value: null }, uMix: { value: 0 }, uRot: { value: 0 }, uGain: { value: 1 } } });
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 24), mk(false)); this.dome.renderOrder = -1; this.dome.frustumCulled = false; this.dome.visible = false;
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 24), mk(false)); this.dome.renderOrder = 3; this.dome.frustumCulled = false; this.dome.visible = false;
     scene.add(this.dome);
     this.envScene = new THREE.Scene(); this.envDome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), mk(true)); this.envScene.add(this.envDome);
     this.pm = new THREE.PMREMGenerator(renderer); this.lastEnv = -99; this.rgbe = new HDRLoader();
@@ -122,7 +152,7 @@ export class UltraSky {
     // céu HDR guardado em base64 (.txt) para funcionar em qualquer hospedagem
     fetch(`${BASE}ceu/${k}_hdr.txt`).then(r => r.text()).then(b64 => {
       const bin = Uint8Array.from(atob(b64.trim()), c => c.charCodeAt(0)), url = URL.createObjectURL(new Blob([bin]));
-      this.rgbe.load(url, t => { URL.revokeObjectURL(url); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; this.hdr[k] = t; this.lastEnv = -99; });
+      this.rgbe.load(url, t => { URL.revokeObjectURL(url); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.userData = { sh: shDoCeu(t) }; this.hdr[k] = t; this.lastEnv = -99; });
     }).catch(e => console.warn('céu hdr', k, e));
   }
   // devolve a direção do sol e as cores para a hora h
@@ -153,6 +183,7 @@ export class UltraSky {
     const du = this.dome.material.uniforms;
     if (ok) { du.tA.value = this.tex[A.k]; du.tB.value = this.tex[B.k]; this.dome.visible = true; this.scene.background = null; }
     this.dome.position.copy(camPos);
+    const ha = this.hdr[A.k]?.userData.sh, hb = this.hdr[B.k]?.userData.sh; if (ha && hb) CEU.sh.value.forEach((q, j) => q.copy(ha[j]).lerp(hb[j], m)); CEU.rot.value.set(Math.cos(rot * 2 * Math.PI), Math.sin(rot * 2 * Math.PI));
     // luz do ambiente: refaz o mapa de reflexos quando o céu muda o bastante
     const eu = this.envDome.material.uniforms;
     if (this.hdr[A.k] && this.hdr[B.k] && Math.abs(h - this.lastEnv) > 0.2) {
@@ -176,18 +207,27 @@ export function waterNormalTexture() {
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.35, 0.35); return t;
 }
 
+// 1.8.7e: lago raso claro e fundo azul, com espuma fina que respira na beira (a profundidade vem na cor do vértice)
+export function aguaLago(m, uT) {
+  m.color.set('#ffffff'); m.onBeforeCompile = s => { s.uniforms.uAg = uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAg;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAg = position.xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAg; uniform float uAg;').replace('#include <color_fragment>', `float fA = vColor.a, oA = sin(vAg.x * 2.1 + uAg * 0.7) * sin(vAg.y * 1.8 - uAg * 0.5) + 0.5 * sin(vAg.x * 4.7 - vAg.y * 3.9 + uAg * 1.1);
+      diffuseColor.rgb = mix(vec3(0.22, 0.44, 0.38), vec3(0.028, 0.135, 0.175), smoothstep(0.1, 1.0, fA)); float ca = pow(max(0.0, 1.0 - abs(oA) * 1.5), 3.0); diffuseColor.rgb += vec3(0.10, 0.16, 0.14) * ca * (1.0 - fA * 0.75);
+      float es = smoothstep(0.02, 0.12, fA) * (1.0 - smoothstep(0.26 + 0.07 * oA, 0.52 + 0.07 * oA, fA)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.88, 0.84), es * 0.55); diffuseColor.a = min(0.95, smoothstep(0.0, 0.5, fA) * 0.62 + 0.32 * fA + es * 0.25);`); };
+  m.customProgramCacheKey = () => 'lago187e'; return m;
+}
+
 // ---------- capim 3D com vento ----------
 export class Grass {
   constructor(scene, cap = 28000, raio = 21) {
-    this.raio = raio;
-    const g = new THREE.BufferGeometry(), seg = 3, pos = [], ind = [], hgt = [];
+    this.raio = raio; this.dens = raio > 16 ? 46 : 38;
+    const g = new THREE.BufferGeometry(), seg = 2, pos = [], ind = [], hgt = [];
     for (let i = 0; i <= seg; i++) { const t = i / seg, w = 0.03 * (1 - t * 0.9); pos.push(-w, t, 0, w, t, 0); hgt.push(t, t); }
     for (let i = 0; i < seg; i++) { const a = i * 2; ind.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('hgt', new THREE.Float32BufferAttribute(hgt, 1)); g.setIndex(ind); g.computeVertexNormals();
-    this.mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, side: THREE.DoubleSide });
+    this.mat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
     this.uTime = { value: 0 };
     this.mat.onBeforeCompile = sh => {
-      sh.uniforms.uTime = this.uTime;
+      sh.uniforms.uTime = this.uTime; luzCeu(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float hgt; uniform float uTime; varying float vH;')
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
@@ -198,8 +238,9 @@ export class Grass {
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.5, 1.0, vH);')
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
-    this.mesh = new THREE.InstancedMesh(g, this.mat, cap); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
-    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    // 1.8.7e: o capim é dividido em 9 quadros; só os que aparecem na tela são desenhados
+    this.lado = Math.ceil((Math.ceil(raio / TILE) * 2 + 1) / 3); const cq = this.lado * this.lado * this.dens; this.mesh = new THREE.Group(); this.mesh.count = 0;
+    for (let k = 0; k < 9; k++) { const o = new THREE.InstancedMesh(g, this.mat, cq); o.count = 0; o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(); o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cq * 3), 3); o.raycast = () => {}; this.mesh.add(o); } this.geo = g;
     this.cap = cap; this.center = null; this.sig = ''; scene.add(this.mesh);
   }
   update(s, cx, cz, dist, dt, sig) {
@@ -209,24 +250,25 @@ export class Grass {
     this.center = [cx, cz]; this.sig = sig;
     const R = this.raio, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
     const t0x = Math.floor((cx + HALF) / TILE), t0y = Math.floor((cz + HALF) / TILE), rt = Math.ceil(R / TILE);
-    let n = 0, seed = 1;
+    let n = 0, seed = 1; const Q = this.mesh.children, N = new Array(9).fill(0), y0 = new Array(9).fill(1e9), y1 = new Array(9).fill(-1e9);
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let ty = t0y - rt; ty <= t0y + rt && n < this.cap; ty++) for (let tx = t0x - rt; tx <= t0x + rt && n < this.cap; tx++) {
       if (tx < 0 || ty < 0 || tx >= MAP || ty >= MAP) continue;
       if (ty >= 52 && ty <= 60) continue; // 1.7.3: rua da frente (muro, calçadas e asfalto)
       const i = idx(tx, ty); if (s.terrain[i] !== 'g' || s._occ.fac[i] || s._occ.obj?.[i] === -1) continue;
       const wx = tx * TILE - HALF + 1, wz = ty * TILE - HALF + 1; if (Math.hypot(wx - cx, wz - cz) > R) continue;
-      seed = (i * 7919) % 2147483647 || 1; const hb = s._occ.hab[i] ? s.habitats.find(h => h.id === s._occ.hab[i]) : null, dry = hb?.biome === 'savana' ? 0.22 : hb ? -0.05 : 0.06;
-      for (let k = 0; k < 64 && n < this.cap; k++) {
+      seed = (i * 7919) % 2147483647 || 1; const hb = s._occ.hab[i] ? s.habitats.find(h => h.id === s._occ.hab[i]) : null, jg = hb ? jeitoGrama(hb.biome) : 0;
+      const c = Math.floor((ty - t0y + rt) / this.lado) * 3 + Math.floor((tx - t0x + rt) / this.lado), qm = Q[c];
+      for (let k = 0; k < this.dens && n < this.cap; k++) {
         const x = wx + (rnd() - 0.5) * TILE, z = wz + (rnd() - 0.5) * TILE;
         v.set(x, heightAt(s, x, z), z); e.set((rnd() - 0.5) * 0.35, rnd() * Math.PI, (rnd() - 0.5) * 0.35); q.setFromEuler(e);
-        const hh = 0.1 + rnd() * rnd() * 0.28; sc.set(0.8 + rnd(), hh, 1); m.compose(v, q, sc); this.mesh.setMatrixAt(n, m);
-        const y = rnd(); col.setRGB(0.3 + y * 0.12 + dry, 0.4 + y * 0.1 + dry * 0.5, 0.12 + y * 0.05, THREE.SRGBColorSpace); this.mesh.setColorAt(n, col); n++;
+        const hh = 0.1 + rnd() * rnd() * 0.28; sc.set((0.8 + rnd()) * 1.4, hh, 1); m.compose(v, q, sc); qm.setMatrixAt(N[c], m); y0[c] = Math.min(y0[c], v.y); y1[c] = Math.max(y1[c], v.y);
+        const y = rnd(); jg === 1 ? col.setRGB(0.62 + y * 0.18, 0.55 + y * 0.12, 0.22 + y * 0.08, THREE.SRGBColorSpace) : jg === 2 ? col.setRGB(0.26 + y * 0.14, 0.46 + y * 0.14, 0.14 + y * 0.05, THREE.SRGBColorSpace) : col.setRGB(0.38 + y * 0.16, 0.54 + y * 0.12, 0.17 + y * 0.06, THREE.SRGBColorSpace); qm.setColorAt(N[c]++, col); n++;
       }
     }
-    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.count = n; const L = this.lado * TILE; Q.forEach((o, c) => { o.count = N[c]; o.visible = N[c] > 0; if (!N[c]) return; o.boundingSphere.set(v.set((t0x - rt + (c % 3 + 0.5) * this.lado) * TILE - HALF, (y0[c] + y1[c]) / 2 + 0.2, (t0y - rt + (Math.floor(c / 3) + 0.5) * this.lado) * TILE - HALF), Math.hypot(L * 0.72, (y1[c] - y0[c]) / 2 + 0.5)); o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; });
   }
-  dispose() { this.mesh.geometry.dispose(); this.mat.dispose(); }
+  dispose() { for (const o of this.mesh.children) o.dispose(); this.geo.dispose(); this.mat.dispose(); }
 }
 
 // ---------- pelo em camadas (só para modelos realistas, de perto) ----------
@@ -313,42 +355,6 @@ export function addSkinDetail(group, sp, S) {
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.93 + 0.08 * n3(vOP * 8.0) * (1.0 - smoothstep(4.0, 16.0, length(vViewPosition)));');
     estiloShader(s2);
   };
-}
-
-// ---------- folhagem: copas feitas de cartões de folhas (textura gerada) ----------
-let LEAF = null;
-function leafTexture(tint) {
-  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
-  let seed = 9; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 70; i++) {
-    const x = 20 + r() * 216, y = 20 + r() * 216, a = r() * 6.28, L = 16 + r() * 22, W = L * (0.35 + r() * 0.15), v = 0.75 + r() * 0.45;
-    g.save(); g.translate(x, y); g.rotate(a);
-    g.fillStyle = `rgb(${Math.round(tint[0] * v)},${Math.round(tint[1] * v)},${Math.round(tint[2] * v)})`;
-    g.beginPath(); g.moveTo(-L / 2, 0); g.quadraticCurveTo(0, -W, L / 2, 0); g.quadraticCurveTo(0, W, -L / 2, 0); g.fill();
-    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke(); g.restore();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-// geometria de uma copa elipsoide feita de N cartões cruzados
-export function canopyGeometry(n, rx, ry, rz, seed0 = 1) {
-  const pos = [], uv = [], nor = [], ind = []; let seed = seed0;
-  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < n; i++) {
-    let x, y, z; do { x = r() * 2 - 1; y = r() * 2 - 1; z = r() * 2 - 1; } while (x * x + y * y + z * z > 1);
-    const cx = x * rx, cy = y * ry, cz = z * rz, sz = 0.55 + r() * 0.5, a = r() * Math.PI, b = (r() - 0.5) * 1.2;
-    const ux = Math.cos(a) * sz, uz = Math.sin(a) * sz, vy = Math.cos(b) * sz, vx = -Math.sin(b) * Math.sin(a) * sz, vz = Math.sin(b) * Math.cos(a) * sz;
-    const nx = x, ny = y + 0.6, nz = z, nl = Math.hypot(nx, ny, nz) || 1, base = pos.length / 3;
-    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(cx + ux * su * 0.5 + vx * sv * 0.5, cy + vy * sv * 0.5, cz + uz * su * 0.5 + vz * sv * 0.5); uv.push((su + 1) / 2, (sv + 1) / 2); nor.push(nx / nl, ny / nl, nz / nl); }
-    ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(ind); g.computeBoundingSphere(); return g;
-}
-const LEAF_MATS = new Map();
-export function leafMaterial(hex) {
-  if (!LEAF_MATS.has(hex)) { const c = new THREE.Color(hex), tint = [c.r * 255, c.g * 255, c.b * 255].map(v => Math.min(255, v * 1.15));
-    LEAF_MATS.set(hex, new THREE.MeshStandardMaterial({ map: leafTexture(tint), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 })); }
-  return LEAF_MATS.get(hex);
 }
 
 // 1.8.4: lama no corpo depois do banho (elefante, rinoceronte, hipopótamo): marrom molhado da pata até o meio do corpo,

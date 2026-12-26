@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.7d';
+export const APP_VERSION = '1.8.7e';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,18 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.7e', data: '26/12/2026', titulo: 'Versão 1.8.7e: plantas e cenários novos', itens: [
+    'Plantas de verdade: acácia guarda-chuva, baobá barrigudo, árvore tropical com frutas, árvore com cipós, samambaia, capim com espigas e arbustos floridos. Cada uma tem 3 formatos, para não parecerem cópias',
+    'Recintos novos: muro de pedra com mirantes de telhado de palha e luneta, cerca de ferro com pontas douradas, viveiro com cúpula de tela, ilha com pedras e ponte de corda, tocas de pedra e de troncos, portões com telhadinho',
+    'Cerca gasta aparece: abaixo de 70% surgem ferrugem e musgo; abaixo de 35%, barras tortas, rachaduras e tábuas de remendo. Consertar deixa novinha',
+    'Chão novo: gramado verde, savana dourada, mata verde-escura, calçada de lajes com meio-fio, areia molhada na beira e lago que fica mais azul no fundo',
+    'Enfeites que aparecem sozinhos, de graça: pedras e flores nos recintos, taboa e vitória-régia nos lagos, troncos caídos e cogumelos na mata',
+    'Vida no parque: folhas e cipós ao vento, folhas caindo, borboletas de dia e vaga-lumes à noite (a Economia deixa tudo parado)',
+    'Rua nova: muro com telhas e vasos, ponto de ônibus de palha, postes com lampião, lixeira com orelhinhas e morros com mata em volta do parque',
+    'Ficou mais fácil tocar nos animais do viveiro: o toque passa pela tela',
+    'O jogo agora roda sempre a 30 quadros por segundo, para gastar menos bateria e esquentar menos',
+    'Nada mudou no jogo: blocos, preços, árvores que os macacos sobem, obras e o seu save continuam iguais',
+  ] },
   { versao: '1.8.7d', data: '25/12/2026', titulo: 'Versão 1.8.7d: prédios novos', itens: [
     'Todos os prédios ganharam desenho novo, no estilo safári: madeira, pedra, telhado de telha, janelas, portas, toldo e letreiro. A cor mostra a função: laranja é lanche, azul é banheiro, roxo é loja, verde é equipe',
     'Fácil de achar de cima: hambúrguer gigante na lanchonete, presente na loja, patinho no banheiro da família, chapéu de safári na casa da equipe e cruz verde na clínica',

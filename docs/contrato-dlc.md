@@ -47,7 +47,7 @@ Chaves vazias podem ser omitidas. Nenhuma outra chave de topo além das listadas
 
 **plants** `{ nome, bioma, custo, alta?:true, tronco, galho, copa, parecido }`
 - `alta: true` = árvore sólida (animais não atravessam; macacos sobem). Exige `tronco` (raio do tronco em m), `galho` (altura onde o macaco senta, m) e `copa` (raio dos galhos, m). Sem `alta`, a planta é atravessável.
-- `parecido`: id de uma planta do base cujo desenho será reaproveitado (`acacia`, `baoba`, `capim_alto`, `arbusto_seco`, `arvore_floresta`, `arvore_cipo`, `samambaia`, `arbusto`), com `cor` opcional (`'#rrggbb'`) para a folhagem.
+- `parecido`: id de uma planta do base cujo desenho será reaproveitado (`acacia`, `baoba`, `capim_alto`, `arbusto_seco`, `arvore_floresta`, `arvore_cipo`, `samambaia`, `arbusto`), com `cor` opcional (`'#rrggbb'`) para a folhagem. Desde a 1.8.7e os desenhos são novos (`src/render/natureza.js`, 3 formatos por planta) e os dois campos funcionam igual; sem `parecido` vira um arbusto. O `id` do bioma escolhe os enfeites automáticos e o tom da grama: com `savana` ou `deserto` no id = seco; com `artico`, `neve`, `gelo` ou `polar` = só pedras; os outros = mata.
 
 **fences** `{ nome, altura, resistencia, custo, desgaste, plataforma?, teto?, fosso? }` — só variações das 4 cercas do base. Mecânica de cerca nova = seção 8.
 

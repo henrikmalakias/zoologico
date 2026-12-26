@@ -2,8 +2,8 @@
 // postes, o ônibus (estado na simulação), carros passando e carros parados nos estacionamentos.
 import * as THREE from 'three';
 import { RUA, TILE, HALF, MAP } from '../sim/grid.js';
-import { buildCar, buildBus, labelCanvas, mergeStatic } from './models.js';
-import { grupoPredio } from './predios.js';
+import { buildCar, buildBus, labelCanvas } from './models.js';
+import { grupoPredio, Malha } from './predios.js';
 import { FAIXA_OESTE_Z, FAIXA_LESTE_Z, vagaPos, estacionamentos } from '../sim/rua.js';
 
 const zRow = y => y * TILE - HALF;             // borda norte da linha y
@@ -18,35 +18,22 @@ export class RuaView {
     this.traffic = []; for (let i = 0; i < 5; i++) { const c = buildCar(kit, CORES[i % CORES.length]); this.g.add(c); this.traffic.push({ o: c, lane: i % 2, off: i * 37 + (i % 2) * 11, v: 8 + (i % 3) }); }
     this.parked = []; this.t = 0;
   }
+  // 1.8.7e: chão da rua numa malha só; muro, pilares, ponto e postes entram em cópias (cenario.js), com malha de perto e de longe
   buildStatic() {
-    const k = this.kit, g = new THREE.Group(), L = MAP * TILE + 80, add = (geo, m, x, y, z) => { const o = k.mesh(geo, m, false); o.position.set(x, y, z); g.add(o); return o; };
-    const asf = k.mat('#3b3e42'), calc = k.mat('#c9c5bb'), meio = k.mat('#9a978f'), branco = k.mat('#f1f1ec'), amarelo = k.mat('#f2c230'), muro = k.mat('#d8c9a8'), tij = k.mat('#a8552f');
-    // asfalto (4 linhas) e calçadas (2 de cada lado), um pouco acima do chão
-    const zr0 = zRow(RUA.rua[0]), zr1 = zRow(RUA.rua[1] + 1);
-    add(k.box(L, 0.06, zr1 - zr0), asf, 0, 0.03, (zr0 + zr1) / 2);
-    for (const [a, b] of [RUA.calcN, RUA.calcS]) { const z0 = zRow(a), z1 = zRow(b + 1); add(k.box(L, 0.16, z1 - z0), calc, 0, 0.08, (z0 + z1) / 2); add(k.box(L, 0.2, 0.2), meio, 0, 0.1, a === RUA.calcN[0] ? z1 - 0.1 : z0 + 0.1); }
-    // faixa amarela dupla no meio e tracejado branco nas bordas
-    const zm = zRow(RUA.rua[0] + 2); for (const dz of [-0.12, 0.12]) add(k.box(L, 0.02, 0.1), amarelo, 0, 0.065, zm + dz);
-    for (let x = -L / 2; x < L / 2; x += 6) for (const z of [zr0 + 0.4, zr1 - 0.4]) add(k.box(3, 0.02, 0.12), branco, x + 1.5, 0.065, z);
-    // faixa de pedestres na frente do portão
-    const xp0 = xCol(RUA.portao[0]), xp1 = xCol(RUA.portao[1] + 1);
-    for (let z = zr0 + 0.5; z < zr1 - 0.3; z += 0.9) add(k.box(xp1 - xp0, 0.025, 0.45), branco, (xp0 + xp1) / 2, 0.07, z);
-    // muro da frente (com tijolinho embaixo), pilares e o vão do portão
-    const zw = zRow(RUA.muro) + TILE / 2, h = 2.6;
-    for (const [x0, x1] of [[-L / 2 + 40, xp0], [xp1, L / 2 - 40]]) {
-      add(k.box(x1 - x0, h, 0.45), muro, (x0 + x1) / 2, h / 2, zw); add(k.box(x1 - x0, 0.6, 0.5), tij, (x0 + x1) / 2, 0.3, zw); add(k.box(x1 - x0 + 0.1, 0.15, 0.6), k.mat('#8d7a5a'), (x0 + x1) / 2, h + 0.07, zw);
-      for (let x = x0; x <= x1 + 0.01; x += 8) add(k.box(0.7, h + 0.4, 0.7), muro, Math.min(x, x1), (h + 0.4) / 2, zw);
-    }
+    const k = this.kit, g = new THREE.Group(), L = MAP * TILE + 80, M = new Malha(false), S = { seco: 1 }, zr0 = zRow(RUA.rua[0]), zr1 = zRow(RUA.rua[1] + 1);
+    M.cx(0, 0.03, (zr0 + zr1) / 2, L, 0.06, zr1 - zr0, { c: '#4a4d50', ...S });
+    for (const [a, b] of [RUA.calcN, RUA.calcS]) { const z0 = zRow(a), z1 = zRow(b + 1); M.cx(0, 0.08, (z0 + z1) / 2, L, 0.16, z1 - z0, { t: 'pedra', c: '#d8c8a8', esc: 0.55, ...S }); M.cx(0, 0.1, a === RUA.calcN[0] ? z1 - 0.12 : z0 + 0.12, L, 0.22, 0.24, { t: 'pedra', c: '#a8977c', ...S }); }
+    const zm = zRow(RUA.rua[0] + 2), xp0 = xCol(RUA.portao[0]), xp1 = xCol(RUA.portao[1] + 1), risco = (x, z, w, d, c) => M.cx(x, 0.065, z, w, 0.02, d, { c, ...S }); for (const dz of [-0.12, 0.12]) risco(0, zm + dz, L, 0.1, '#f2c230');
+    for (let x = -L / 2; x < L / 2; x += 6) for (const z of [zr0 + 0.4, zr1 - 0.4]) risco(x + 1.5, z, 3, 0.12, '#f1f1ec'); for (let z = zr0 + 0.5; z < zr1 - 0.3; z += 0.9) risco((xp0 + xp1) / 2, z, xp1 - xp0, 0.45, '#f1f1ec');
+    const chao = new THREE.Mesh(M.geometria(), k.predios.mats[0]); chao.receiveShadow = !k.predios.leve; chao.renderOrder = 1; chao.raycast = () => {}; g.add(chao);
+    const zw = zRow(RUA.muro) + TILE / 2, its = [], it = (tipo, x, z, ry = 0, v = 0, r = 2.6, y = 0, mt = 'c0', som = 1) => its.push({ mt, tipo, v, est: 0, m: new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), x, y, z, r, som });
+    let n = 0; for (const [x0, x1] of [[-L / 2 + 40, xp0], [xp1, L / 2 - 40]]) { const q = Math.max(1, Math.round((x1 - x0) / 4)), w = (x1 - x0) / q; for (let i = 0; i < q; i++) { const x = x0 + (i + 0.5) * w, v = [0, 1, 0, 2][n++ % 4]; its.push({ mt: 'c0', tipo: 'muro_rua', v, est: 0, m: new THREE.Matrix4().makeScale(w / 4, 1, 1).setPosition(x, 0, zw), x, y: 0, z: zw, r: 2.6, som: 1 }); }
+      for (let i = 0; i <= q; i += 2) { const x = x0 + Math.min(i, q) * w; it('muro_rua_pilar', x, zw); it('arbusto', x, zw, n + i, i % 3, 0.7, 3.4, 'n', 0); its[its.length - 1].m.scale(new THREE.Vector3(0.42, 0.42, 0.42)); } }
+    const px = xCol(RUA.ponto[0]) + 1, pz = zRow(RUA.ponto[1]) + 0.6; it('ponto', px, pz, 0, 0, 3);
+    for (let x = -HALF + 6; x < HALF; x += 16) for (const z of [zRow(RUA.calcN[1] + 1) - 0.4, zRow(RUA.calcS[0]) + 0.4]) it('poste_rua', x, z, z < zm ? 0 : Math.PI, 0, 3.2); this.itens = its;
     // 1.8.3: portão único da entrada; desde a 1.8.7d o desenho está em predios.js (pilares de pedra, bichinhos, telhadinho e letreiro)
     this.portao = grupoPredio(k, 'portao', { w: 2, h: 1 }); this.portao.position.set((xp0 + xp1) / 2, 0, zw); this.portao.updateMatrixWorld(true); this.g.add(this.portao);
-    // ponto de ônibus (cobertura, banco e placa)
-    const px = xCol(RUA.ponto[0]) + 1, pz = zRow(RUA.ponto[1]) + 0.6;
-    add(k.box(3.2, 0.1, 1.4), k.mat('#2e6b54'), px, 2.5, pz); for (const sx of [-1.5, 1.5]) add(k.box(0.1, 2.5, 0.1), k.mat('#5b6770'), px + sx, 1.25, pz - 0.6);
-    add(k.box(3, 1.6, 0.05), k.mat('#bcd9e6', { opacity: 0.45 }), px, 1.5, pz - 0.65); add(k.box(2.2, 0.08, 0.45), k.mat('#8a5a32'), px, 0.55, pz - 0.3);
-    const pb = k.tex('lblÔNIBUS#f2c230', () => labelCanvas('ÔNIBUS', '#f2c230', '#1d3b52')); add(k.box(1.2, 0.35, 0.06), k.mat('#ffffff', { map: pb }), px + 2.2, 2.4, pz + 0.4); add(k.cyl(0.05, 0.05, 2.4), k.mat('#5b6770'), px + 2.2, 1.2, pz + 0.4);
-    // postes nas duas calçadas
-    for (let x = -HALF + 6; x < HALF; x += 16) for (const z of [zRow(RUA.calcN[1] + 1) - 0.4, zRow(RUA.calcS[0]) + 0.4]) { add(k.cyl(0.07, 0.09, 5), k.mat('#4a4f55'), x, 2.5, z); add(k.box(0.35, 0.12, 0.9), k.lamp || k.mat('#fff4c8'), x, 5, z + (z > 0 ? -0.35 : 0.35)); }
-    return mergeStatic(g);
+    const pb = k.tex('lblÔNIBUS#f2c230', () => labelCanvas('ÔNIBUS', '#f2c230', '#1d3b52')), pl = k.mesh(k.box(1.25, 0.38, 0.07), k.mat('#ffffff', { map: pb }), false); pl.position.set(px + 2.55, 2.5, pz + 0.53); g.add(pl); return g;
   }
   update(s, dt) {
     this.t += dt;

@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { escalaIdade, adultoDe } from '../sim/filhotes.js';
 import { RuaView } from './rua.js';
 import { ObraView } from './obras.js';
-import { Kit, buildAnimal, animateAnimal, buildPerson, buildPlant, buildFurn, furnParts, groupParts, mergeStatic, mergeRig, buildVehicle, buildTool, buildCones, buildToca } from './models.js';
+import { Kit, buildAnimal, animateAnimal, buildPerson, buildFurn, furnParts, mergeStatic, mergeRig, buildVehicle, buildTool, buildCones } from './models.js';
 import { preparaPredios, grupoPredio, partesBancoCaminho, PrediosView } from './predios.js'; // 1.8.7d
+import { CenarioView, estagioCerca } from './cenario.js'; // 1.8.7e
+import { ALT } from './cercas.js';
+import { FundoView } from './fundo.js';
 import { estadoDe } from '../sim/gastos.js';
 import { tocaCenter, tocaAltura } from '../sim/tocas.js';
 import { ModelLibrary, animateSDFAnimal, animateSDFHuman, spec as modelSpec } from './library.js';
@@ -16,7 +19,7 @@ import { MAP, TILE, HALF, idx, inMap, tileToWorld, AREAS, CW, heightAt, walkY, W
 import { edges } from '../sim/habshape.js';
 import { DRAFT, speedOf } from '../sim/animals.js';
 import { hourOf } from '../sim/util.js';
-import { RIM, SAT, UltraSky, loadTerrainArrays, terrainData, fillTerrainData, terrainMaterial, waterNormalTexture, Grass, addFur, addSkinDetail, gradeMaterial, mudMaterial } from './ultra.js';
+import { RIM, SAT, UltraSky, loadTerrainArrays, terrainData, fillTerrainData, terrainMaterial, waterNormalTexture, aguaLago, jeitoGrama, CEU, Grass, addFur, addSkinDetail, gradeMaterial, mudMaterial } from './ultra.js';
 // 1.7.2e: giro suave (menor arco, com velocidade máxima em rad/s) para animais, equipe e veículos não virarem de uma vez
 const giro = (cur, alvo, dt, taxa) => { if (cur === undefined) return alvo; const d = ((alvo - cur + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, m = taxa * dt; return Math.abs(d) <= m ? alvo : cur + Math.sign(d) * m; };
 const suave = f => f * f * (3 - 2 * f);
@@ -100,7 +103,7 @@ export class World {
     if (this.ultra) {
       sc.fog = new THREE.Fog('#c4d6e6', 160, 520); this.sun.shadow.camera.far = 400;
       fetch('./ultra/meta.json').then(r => r.json()).then(meta => { if (this.renderer !== r) return; this.usky = new UltraSky(r, sc, meta); }).catch(e => console.warn('céu', e));
-      loadTerrainArrays().then(arr => { if (this.renderer !== r) { arr.cor.dispose(); arr.nor.dispose(); return; } this.tarr = arr; this.tdata = terrainData(); if (this._s) fillTerrainData(this.tdata, this._s); this.ground.material = terrainMaterial(arr, this.tdata); }).catch(e => console.warn('terreno', e));
+      loadTerrainArrays(!!this.max).then(arr => { if (this.renderer !== r) { arr.cor.dispose(); arr.nor.dispose(); return; } this.tarr = arr; this.tdata = terrainData(); if (this._s) fillTerrainData(this.tdata, this._s); this.ground.material = terrainMaterial(arr, this.tdata); }).catch(e => console.warn('terreno', e));
       this.grass = new Grass(sc, this.max ? 28000 : 9000, this.max ? 21 : 14);
     }
     // terreno
@@ -110,23 +113,20 @@ export class World {
     const tg = new THREE.PlaneGeometry(MAP * TILE, MAP * TILE, MAP, MAP); tg.rotateX(-Math.PI / 2);
     this.ground = new THREE.Mesh(tg, this.hi ? new THREE.MeshStandardMaterial({ map: this.ttex, roughness: 0.95 }) : new THREE.MeshLambertMaterial({ map: this.ttex }));
     // 1.8.4b: no Leve o chão pintado puxa para o capim seco/terra do terreno com textura (mesma cara dos outros perfis)
-    if (this.leve) this.ground.material.onBeforeCompile = s2 => { s2.fragmentShader = s2.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float lumC = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(lumC), diffuseColor.rgb, 0.5) * vec3(1.32, 1.08, 0.6); }'); };
-    this.ground.receiveShadow = !this.leve; sc.add(this.ground);
+    if (this.leve) this.ground.material.onBeforeCompile = s2 => { s2.fragmentShader = s2.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float lumC = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(vec3(lumC), diffuseColor.rgb, 0.78) * vec3(1.72, 1.52, 1.36); }'); };
+    this.ground.receiveShadow = !this.leve; this.ground.renderOrder = 1; sc.add(this.ground); // 1.8.7e: desenha primeiro o que está na frente (plantas, cercas, prédios), depois o chão, o fundo e o céu: menos pontos pintados à toa
     this.blobs = sombraContato(sc); // 1.8.4b: sombra macia embaixo de cada animal e funcionário (todos os perfis)
-    // chão distante: 4 faixas em volta do mapa (não cobre lagos e fossos)
-    const fm = this.kit.mat('#55703a'), E = MAP * TILE / 2, W2 = 450;
-    for (const [w, d, x, z] of [[2 * W2, W2 - E, 0, -(E + (W2 - E) / 2)], [2 * W2, W2 - E, 0, E + (W2 - E) / 2], [W2 - E, 2 * E, -(E + (W2 - E) / 2), 0], [W2 - E, 2 * E, E + (W2 - E) / 2, 0]]) {
-      const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), fm); far.position.set(x, -0.02, z); sc.add(far);
-    }
     this.waterG = new THREE.Group(); sc.add(this.waterG);
     this.waterMat = this.ultra ? new THREE.MeshStandardMaterial({ color: '#24607a', roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.86, normalMap: waterNormalTexture(), normalScale: new THREE.Vector2(0.45, 0.45) }) : this.hi ? new THREE.MeshStandardMaterial({ color: '#2f7fb0', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.82 }) : new THREE.MeshLambertMaterial({ color: '#3d86b3' });
     // vidro das tocas (1.7.2b): um material só, transparente, nos três níveis de gráfico
     this.glassMat = this.hi ? new THREE.MeshStandardMaterial({ color: '#cfe6ef', transparent: true, opacity: 0.24, roughness: 0.06, metalness: 0, depthWrite: false, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color: '#cfe6ef', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
     this.layers = {}; for (const k of ['habs', 'facs', 'objs', 'tocas', 'furn', 'animals', 'staff', 'fx']) { this.layers[k] = new THREE.Group(); sc.add(this.layers[k]); }
-    this.maps = { habs: new Map(), facs: new Map(), objs: new Map(), tocas: new Map(), furn: new Map(), animals: new Map(), staff: new Map() }; this._furnH = null; this._furnParts = {}; this._furnMeshes = []; this._plantH = null; this._plantParts = {}; this._plantMeshes = [];
+    this.maps = { habs: new Map(), facs: new Map(), objs: new Map(), tocas: new Map(), furn: new Map(), animals: new Map(), staff: new Map() }; this._furnH = null; this._furnParts = {}; this._furnMeshes = []; this._plantH = null; this._cercaK = null;
     this.kit.lamp = this.hi ? new THREE.MeshStandardMaterial({ color: '#fff4c8', emissive: '#ffc766', emissiveIntensity: 0 }) : new THREE.MeshLambertMaterial({ color: '#fff4c8', emissive: '#ffc766' }); this.kit.lamp.emissiveIntensity = 0; this.lampOn = false;
     this.predView = new PrediosView(sc, this); // 1.8.7d: prédios (perto/longe, vento, noite, fumaça)
-    this.ruaView = new RuaView(this.kit, sc); this.predView.extras.push(this.ruaView.portao); // 1.7.3: rua da frente
+    this.cen = new CenarioView(sc, this); // 1.8.7e: plantas, cercas, enfeites e vida do cenário
+    this.fundo = new FundoView(sc, this); // 1.8.7e: morros e mata em volta do parque
+    this.ruaView = new RuaView(this.kit, sc); this.predView.extras.push(this.ruaView.portao); this.cen.poe('rua', this.ruaView.itens); // 1.7.3: rua da frente
     this.obraView = new ObraView(this.kit, sc, this); // 1.8.3: obras com tapume, andaime, operários e guindaste
     // visitantes instanciados
     const cap = 220; // 1.7.3: até 100 visitantes + as crianças das famílias
@@ -152,7 +152,7 @@ export class World {
   setQuality(q, s) { if (q === this.q) return; this.dispose(); this.build(q); if (s) this.update(s, 0); }
   dispose() {
     this.renderer.forceContextLoss?.(); this.renderer.dispose(); this.renderer.domElement.remove(); // libera a memória da GPU do contexto antigo
-    this.kit.lamp?.dispose(); this.predView?.dispose(); this.kit.predios?.dispose(); this.kit.dispose(); this.ttex.dispose(); // 1.7.2d: estas três chamadas estavam dentro do comentário da linha acima
+    this.kit.lamp?.dispose(); this.predView?.dispose(); this.cen?.dispose(); this.fundo?.dispose(); this.kit.predios?.dispose(); this.kit.dispose(); this.ttex.dispose(); // 1.7.2d: estas três chamadas estavam dentro do comentário da linha acima
     this.glassMat?.dispose(); this.waterMat?.dispose(); this.ground?.material?.dispose?.();
     this.blobs?.userData.tex.dispose(); this.blobs?.material.dispose(); this.usky?.dispose(); this.grass?.dispose(); this.tarr?.cor.dispose(); this.tarr?.nor.dispose(); this.tdata?.dispose(); this.waterMat.normalMap?.dispose(); this.lakeMat?.dispose(); this.lakeMat = null;
     this.usky = this.grass = this.tarr = this.tdata = null; this.obraView?.dispose();
@@ -166,7 +166,7 @@ export class World {
   // ---------- terreno ----------
   paintTile(s, i, locked) {
     const C = content(s), t = s.terrain[i], x = i % MAP, y = (i / MAP) | 0, p = this.ppt, g = this.tg;
-    const base = C3(C.terrains[t]?.cor || '#7d9b45'); if (locked) base.multiplyScalar(0.62);
+    const hbT = t === 'g' && s._occ?.hab[i] ? s.habitats.find(h => h.id === s._occ.hab[i]) : null, base = C3(hbT ? (jeitoGrama(hbT.biome) === 1 ? '#a89a4e' : '#6a8f48') : t === 'g' ? '#7f9c50' : t === 'm' ? '#7d6244' : t === 'k' ? '#c9bda4' : C.terrains[t]?.cor || '#7d9b45'); if (locked) base.multiplyScalar(0.62);
     // calçada: borda clara nos lados que não têm outro caminho ao lado
     const side = t === 'k' ? [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= MAP || ny >= MAP || !isPathT(s.terrain[idx(nx, ny)]); }) : null; // N, S, O, L
     const walk = C3('#d9d4c6'); if (locked) walk.multiplyScalar(0.62);
@@ -210,6 +210,7 @@ export class World {
     }
     for (const i of todo) { const x = i % MAP, y = (i / MAP) | 0; this.paintTile(s, i, !(x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1)); changed = true; }
     if (changed) { this.dirty = true; this.ttex.needsUpdate = true; this.cache.terrain = s.terrain.slice(); this.cache.area = s.areaLevel; this.tsig = (this.tsig || 0) + 1; if (this.tdata) fillTerrainData(this.tdata, s); }
+    { let hk = ''; for (const h of s.habitats) hk += h.id + h.biome + h.cells.length + ';'; if (hk !== this.cache.habK) { const velho = this.cache.habM || new Int32Array(MAP * MAP), O = s._occ.hab; if (this.tdata) fillTerrainData(this.tdata, s); if (this.leve) { for (let i = 0; i < MAP * MAP; i++) if (O[i] !== velho[i]) { const x = i % MAP, y = (i / MAP) | 0; this.paintTile(s, i, !(x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1)); } this.ttex.needsUpdate = true; } this.cache.habK = hk; this.cache.habM = O.slice(); this.tsig = (this.tsig || 0) + 1; this.dirty = true; } }
     if (water || !this.waterBuilt || this.cache.wver !== s._ver) { this.cache.wver = s._ver; this.rebuildWater(s); }
     if (s.height && this.cache.hver !== (s._hver || 0)) {
       this.cache.hver = s._hver || 0; const pos = this.ground.geometry.attributes.position;
@@ -231,7 +232,7 @@ export class World {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!inMap(x + dx, y + dy)) continue; const j = idx(x + dx, y + dy); if (s.terrain[j] === 'w' || ((!O || O.hab[j] === zone) && edge(j))) cover.add(j); }
     }
     if (!cover.size) return;
-    if (!this.lakeMat) { this.lakeMat = this.waterMat.clone(); this.lakeMat.vertexColors = true; this.lakeMat.transparent = true; this.lakeMat.depthWrite = false; this.lakeMat.normalMap = this.waterMat.normalMap; }
+    if (!this.lakeMat) { this.lakeMat = this.waterMat.clone(); this.lakeMat.vertexColors = true; this.lakeMat.transparent = true; this.lakeMat.depthWrite = false; this.lakeMat.normalMap = this.waterMat.normalMap; aguaLago(this.lakeMat, this.uAgua ||= { value: 0 }); }
     const N = 2, pos = [], col = [], ind = [], Hh = (x, z) => heightAt(s, x, z);
     for (const i of cover) {
       const x0 = (i % MAP) * TILE - HALF, z0 = ((i / MAP) | 0) * TILE - HALF, base = pos.length / 3;
@@ -250,112 +251,28 @@ export class World {
   // ---------- habitats ----------
   habKey(h, s) {
     let hs = 0, pv = 0; for (const e of edges(h)) { if (s.height) hs += (heightAt(s, e.ax, e.az) + heightAt(s, e.mx, e.mz) * 0.5) * ((e.c % 97) + 1); if (h.fence === 'muro' && isPath(s, e.out[0], e.out[1])) pv += (e.c % 13) + 1; }
-    return [h.cells.length, h.cells[0], h.cells[h.cells.length - 1], h.x, h.y, h.w, h.h, h.fence, h.gateOpen, h.gateOut.join(), h.feed.join(), h.water.join(), Math.round(h.fenceHp * 5), (h.breaches || []).map(b => b.side + b.k).join(), hs.toFixed(1), pv].join('|');
+    return [h.cells.length, h.cells[0], h.cells[h.cells.length - 1], h.x, h.y, h.w, h.h, h.fence, h.gateOpen, h.gateOut.join(), h.feed.join(), h.water.join(), estagioCerca(h), h.biome, (h.breaches || []).map(b => b.side + b.k).join(), hs.toFixed(1), pv].join('|');
   }
+  // 1.8.7e: o desenho da cerca, portão, mirantes, comedouro e bebedouro vem em cópias (cenario.js); aqui ficam a rede do viveiro, a ponte da ilha,
+  // o feno e a água (que mudam o tempo todo) e uma forma simples invisível que recebe o toque, como antes
   buildHabitat(s, h) {
-    const k = this.kit, g = new THREE.Group(), C = content(s), F = C.fences[h.fence] || {}, Y = (x, z) => heightAt(s, x, z);
-    const x0 = h.x * TILE - HALF, x1 = (h.x + h.w) * TILE - HALF, z0 = h.y * TILE - HALF, z1 = (h.y + h.h) * TILE - HALF;
-    const wear = 1 - h.fenceHp, isMuro = h.fence === 'muro', isTela = !!F.teto, isFosso = !!F.fosso;
-    const col = isMuro ? C3('#d9cbb0').lerp(C3('#7d705e'), wear) : C3(isTela ? '#2f3a33' : '#3d4146').lerp(C3('#8a4b24'), wear);
-    const mat = isMuro ? k.mat('#' + col.getHexString(), { rough: 0.95, map: k.tex('muro', stoneWall) }) : k.mat('#' + col.getHexString(), { metal: 0.5, rough: 0.45 });
-    const capM = k.mat('#9a8b72'), H = isMuro ? 3 : isTela ? 3.2 : 2.4;
-    const br = new Set((h.breaches || []).map(b => b.side + ':' + b.k));
-    const add = (geo, m, x, y, z) => { const o = k.mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    const k = this.kit, g = new THREE.Group(), F = content(s).fences[h.fence] || {}, Y = (x, z) => heightAt(s, x, z), isFosso = !!F.fosso, isMuro = h.fence === 'muro' || !!F.plataforma, H = isFosso ? ALT.fosso : F.teto ? ALT.tela : isMuro ? ALT.muro : ALT.ferro;
+    const mt = k.mat('#ffffff'), add = (geo, m, x, y, z) => { const o = k.mesh(geo, m, false); o.position.set(x, y, z); g.add(o); return o; };
     const beam = (geo, m, ax, ay, az, bx, by, bz) => { const o = k.mesh(geo, m); o.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); o.lookAt(bx, by, bz); g.add(o); return o; };
-    const bars = []; // barras da cerca de ferro: uma InstancedMesh só para o habitat inteiro
-    const seg = (ax, az, bx, bz) => {
-      const ha = Y(ax, az), hb = Y(bx, bz), dh = Math.abs(ha - hb), len = Math.hypot(bx - ax, bz - az), l3 = Math.hypot(len, hb - ha);
-      if (isMuro) {
-        const hh = H + dh + 0.3, w = add(k.box(0.45, hh, len), mat, (ax + bx) / 2, Math.min(ha, hb) - 0.3 + hh / 2, (az + bz) / 2); w.rotation.y = Math.atan2(bx - ax, bz - az);
-        beam(k.box(0.6, 0.15, l3 + 0.12), capM, ax, ha + H, az, bx, hb + H, bz);
-      } else if (isFosso) {
-        const hh = 0.9 + dh, w = add(k.box(0.35, hh, len), k.mat('#a89a80'), (ax + bx) / 2, Math.min(ha, hb) + hh / 2 - 0.05, (az + bz) / 2); w.rotation.y = Math.atan2(bx - ax, bz - az);
-      } else {
-        for (const yy of [0.35, 1.3, H - 0.15]) beam(k.box(0.07, 0.07, l3), mat, ax, ha + yy, az, bx, hb + yy, bz);
-        if (this.hi) for (let i = 0; i < 7; i++) { const f = (i + 0.5) / 7; bars.push([ax + (bx - ax) * f, ha + (hb - ha) * f + H / 2, az + (bz - az) * f]); }
-      }
-    };
-    const debris = (ax, az, bx, bz) => {
-      const cx = (ax + bx) / 2, cz = (az + bz) / 2, y = Y(cx, cz);
-      for (let i = 0; i < 4; i++) { const o = add(isMuro ? k.box(0.5, 0.3, 0.4) : k.box(0.07, 0.07, 1.6), mat, cx + (i - 1.5) * 0.45, y + 0.15, cz + ((i * 37) % 5 - 2) * 0.25); o.rotation.set(0.1 * i, i * 1.3, 1.2 + i * 0.2); }
-      const p = add(k.cyl(0.07, 0.07, H), mat, ax, Y(ax, az) + 0.1, az); p.rotation.z = 1.35;
-    };
-    const E = edges(h), ge = E.find(e => e.out[0] === h.gateOut[0] && e.out[1] === h.gateOut[1]);
-    const verts = new Map(); // cantos: contam as direções das cercas que chegam neles
-    const vk = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
-    for (const e of E) {
-      for (const [x, z] of [[e.ax, e.az], [e.bx, e.bz]]) { const v = verts.get(vk(x, z)) || { x, z, dirs: new Set() }; v.dirs.add(e.d === 'N' || e.d === 'S' ? 'h' : 'v'); verts.set(vk(x, z), v); }
-      if (e === ge) {
-        if (isFosso) continue;
-        const hinge = new THREE.Group(); hinge.position.set(e.ax, Y(e.ax, e.az), e.az);
-        const gate = k.mesh(k.box(0.08, H * 0.85, TILE), k.mat(isMuro ? '#6b4a2b' : '#2b2f33')); gate.position.set(0, H * 0.43, TILE / 2);
-        if (e.d === 'N' || e.d === 'S') hinge.rotation.y = Math.PI / 2;
-        hinge.add(gate); if (h.gateOpen) hinge.rotation.y += e.d === 'S' || e.d === 'L' ? -1.4 : 1.4; g.add(hinge);
-        continue;
-      }
-      if (br.has(e.d + ':' + e.c)) { debris(e.ax, e.az, e.bx, e.bz); continue; }
-      seg(e.ax, e.az, e.bx, e.bz);
-    }
-    // postes da cerca de ferro em todos os cantos; pilares do muro nas quinas e a cada 3 trechos
-    let n = 0;
-    for (const v of verts.values()) {
-      const y = Y(v.x, v.z), corner = v.dirs.size > 1;
-      if (isFosso) continue;
-      if (isMuro) { if (corner || n++ % 3 === 0) { add(k.box(0.72, H + 0.55, 0.72), mat, v.x, y + (H + 0.55) / 2 - 0.25, v.z); add(k.box(0.86, 0.14, 0.86), capM, v.x, y + H + 0.36, v.z); } }
-      else add(k.cyl(0.07, 0.07, H), mat, v.x, y + H / 2, v.z);
-    }
-    if (bars.length) { const im = new THREE.InstancedMesh(k.cyl(0.018, 0.018, H - 0.2), mat, bars.length), m = new THREE.Matrix4(); bars.forEach((p, i) => { m.makeTranslation(p[0], p[1], p[2]); im.setMatrixAt(i, m); }); im.castShadow = true; im.computeBoundingSphere(); g.add(im); }
-    // muro com plataforma: mirantes do lado de fora, dentro da folga de 1 bloco (não invadem o habitat vizinho)
-    if (isMuro && F.plataforma) {
-      const wood = k.mat('#8a6236'), dark = k.mat('#5e4128'), picks = [], far = (e, list) => list.every(p => Math.hypot(p.mx - e.mx, p.mz - e.mz) > 7);
-      const good = E.filter(e => e !== ge && !br.has(e.d + ':' + e.c) && inMap(e.out[0], e.out[1]) && !s._occ.fac[idx(e.out[0], e.out[1])]);
-      const gx = ge ? ge.mx : 0, gz = ge ? ge.mz : 0, dGate = e => Math.hypot(e.mx - gx, e.mz - gz);
-      const path = good.filter(e => isPath(s, e.out[0], e.out[1]) && dGate(e) > 3).sort((a, b) => dGate(a) - dGate(b));
-      const max = Math.max(1, Math.min(3, Math.floor(E.length / 14)));
-      for (const e of path) { if (picks.length >= max) break; if (far(e, picks)) picks.push(e); }
-      if (!picks.length && ge) { const nb = good.filter(e => e.d === ge.d && dGate(e) > 1 && dGate(e) < 2.5)[0]; if (nb) picks.push(nb); }
-      for (const e of picks) {
-        const cx = e.mx + e.nx * 1.0, cz = e.mz + e.nz * 1.0, y = Math.max(Y(cx, cz), Y(e.mx, e.mz)) + 1.35, along = e.nx ? [0, 1] : [1, 0];
-        const deck = add(k.box(e.nx ? 1.5 : 1.9, 0.14, e.nx ? 1.9 : 1.5), wood, cx, y, cz);
-        for (const a of [-0.85, 0.85]) for (const o of [-0.62, 0.62]) { const px = cx + along[0] * a + e.nx * o, pz = cz + along[1] * a + e.nz * o, py = Y(px, pz); add(k.box(0.12, y - py, 0.12), dark, px, py + (y - py) / 2, pz); }
-        const ry = y + 0.55; // guarda-corpo: frente e laterais
-        add(k.box(e.nx ? 0.06 : 1.9, 0.06, e.nx ? 1.9 : 0.06), dark, cx + e.nx * 0.72, ry, cz + e.nz * 0.72);
-        for (const a of [-0.92, 0.92]) add(k.box(e.nx ? 1.5 : 0.06, 0.06, e.nx ? 0.06 : 1.5), dark, cx + along[0] * a, ry, cz + along[1] * a);
-        for (const a of [-0.92, 0, 0.92]) add(k.box(0.05, 0.55, 0.05), dark, cx + e.nx * 0.72 + along[0] * a, y + 0.28, cz + e.nz * 0.72 + along[1] * a);
-        // escadinha descendo pela lateral, rente à cerca
-        for (let st = 0; st < 4; st++) { const off = 1.15 + st * 0.32, sy = y - (st + 1) * 0.32, px = cx + along[0] * off - e.nx * 0.35, pz = cz + along[1] * off - e.nz * 0.35, gy = Y(px, pz);
-          if (sy <= gy) break; add(k.box(e.nx ? 0.7 : 0.32, sy - gy + 0.07, e.nx ? 0.32 : 0.7), wood, px, gy + (sy - gy) / 2, pz); }
-        void deck;
-      }
-    }
-    if (isTela) { // rede por cima (viveiro), só sobre os blocos do habitat
-      let top = -9; for (const e of E) top = Math.max(top, Y(e.ax, e.az));
-      const net = k.tex('rede', () => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.strokeStyle = 'rgba(40,48,44,0.9)'; q.lineWidth = 2; for (let i = 0; i <= 64; i += 8) { q.beginPath(); q.moveTo(i, 0); q.lineTo(i, 64); q.stroke(); q.beginPath(); q.moveTo(0, i); q.lineTo(64, i); q.stroke(); } return c; });
-      const nm = k._netMat || (k._netMat = new THREE.MeshStandardMaterial({ map: net, transparent: true, side: THREE.DoubleSide, depthWrite: false, alphaTest: 0.05 })); // um material só para todos os viveiros
-      const pos = [], uv = [], yy = top + H;
-      for (const i of h.cells) { const cx = (i % MAP) * TILE - HALF, cz = ((i / MAP) | 0) * TILE - HALF;
-        for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { pos.push(cx + a * TILE, yy, cz + b * TILE); uv.push((cx + a * TILE) / TILE, (cz + b * TILE) / TILE); } }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
-      const nmesh = new THREE.Mesh(geo, nm); nmesh.userData.merged = true; g.add(nmesh); // geometria própria: liberada ao refazer o habitat
-    }
-    if (isFosso) { // ponte sobre o fosso e portão na beira da ilha
-      const bt = bridgeTiles(h), a0 = tileToWorld(h.gateOut[0], h.gateOut[1]), a1 = tileToWorld(h.gateIn[0], h.gateIn[1]);
-      const len = Math.hypot(a1.x - a0.x, a1.z - a0.z), wood = k.mat('#8a6236');
-      beam(k.box(1.8, 0.15, len), wood, a0.x, 0.3, a0.z, a1.x, 0.3, a1.z);
-      for (const sgn of [-1, 1]) { const nx = (a1.z - a0.z) / len * 0.9 * sgn, nz = -(a1.x - a0.x) / len * 0.9 * sgn; beam(k.box(0.06, 0.06, len), wood, a0.x + nx, 1.2, a0.z + nz, a1.x + nx, 1.2, a1.z + nz); for (const f of [0.15, 0.5, 0.85]) add(k.cyl(0.05, 0.05, 0.9), wood, a0.x + (a1.x - a0.x) * f + nx, 0.75, a0.z + (a1.z - a0.z) * f + nz); }
-      const gx = a1.x + (a0.x - a1.x) / len * 0.9, gz = a1.z + (a0.z - a1.z) / len * 0.9;
-      const gate = add(k.box(Math.abs(a1.x - a0.x) > 0.1 ? 0.08 : 1.8, 1.3, Math.abs(a1.x - a0.x) > 0.1 ? 1.8 : 0.08), k.mat('#5b3f26'), gx, 1.0, gz);
-      if (h.gateOpen) gate.rotation.y = 1.2;
-    }
-    // comedouro e bebedouro
+    const br = new Set((h.breaches || []).map(b => b.side + ':' + b.k)), E = edges(h), ge = E.find(e => e.out[0] === h.gateOut[0] && e.out[1] === h.gateOut[1]);
+    for (const e of E) { const ha = Y(e.ax, e.az), hb = Y(e.bx, e.bz); if (br.has(e.d + ':' + e.c)) { add(k.box(1.6, 0.35, 1.6), mt, e.mx, (ha + hb) / 2 + 0.15, e.mz); continue; }
+      if (isMuro || isFosso || e === ge) { if (e === ge && isFosso) continue; const w = add(k.box(0.45, H, 2), mt, e.mx, (ha + hb) / 2 + H / 2, e.mz); w.rotation.y = Math.atan2(e.bx - e.ax, e.bz - e.az); }
+      else for (const yy of [0.35, 1.3, H - 0.1]) beam(k.box(0.07, 0.07, 2), mt, e.ax, ha + yy, e.az, e.bx, hb + yy, e.bz); }
     const fp = tileToWorld(h.feed[0], h.feed[1]), wp = tileToWorld(h.water[0], h.water[1]), fy = Y(fp.x, fp.z), wy = Y(wp.x, wp.z);
-    add(k.box(1.4, 0.4, 0.6), k.mat('#7a5230'), fp.x, fy + 0.2, fp.z);
-    // comida e água mudam o tempo todo: ficam fora da junção e são só movidas (sem refazer o habitat)
-    const fd = add(k.box(1.2, 0.12, 0.45), k.mat('#9bb34a'), fp.x, fy + 0.32, fp.z);
-    add(k.cyl(0.6, 0.65, 0.4), k.mat('#9a948a'), wp.x, wy + 0.2, wp.z);
-    const wv = k.mesh(k.cyl(0.52, 0.52, 0.05), this.waterMat, false); wv.position.set(wp.x, wy + 0.2, wp.z); g.add(wv);
-    g.userData = { kind: 'hab', id: h.id, lv: { fd, wv, fy, wy, f: -1, w: -1 } };
-    mergeStatic(g, new Set([fd, wv])); this.habLevels(g, h); return g;
+    add(k.box(1.4, 0.45, 0.6), mt, fp.x, fy + 0.22, fp.z); add(k.cyl(0.6, 0.65, 0.4), mt, wp.x, wy + 0.2, wp.z); mergeStatic(g); for (const o of g.children) { o.visible = false; o.castShadow = false; }
+    if (F.teto) g.add(this.cen.rede(s, h));
+    if (isFosso) { // ponte sobre o fosso e portão na beira da ilha
+      const p = new THREE.Group(), a0 = tileToWorld(h.gateOut[0], h.gateOut[1]), a1 = tileToWorld(h.gateIn[0], h.gateIn[1]); p.add(this.cen.ponte(a0, a1, h.gateOpen)); g.add(p);
+    }
+    const fd = new THREE.Mesh(this.cen.feno(), this.cen.mats.c0); fd.position.set(fp.x, fy + 0.32, fp.z); fd.castShadow = false; fd.receiveShadow = !this.leve; g.add(fd);
+    const wv = k.mesh(k.cyl(0.55, 0.55, 0.05), this.waterMat, false); wv.position.set(wp.x, wy + 0.2, wp.z); g.add(wv);
+    g.userData = { kind: 'hab', id: h.id, lv: { fd, wv, fy, wy, f: -1, w: -1 }, itens: this.cen.itensRecinto(s, h) };
+    this.habLevels(g, h); return g;
   }
   habLevels(g, h) {
     const L = g.userData.lv; if (!L) return;
@@ -372,7 +289,8 @@ export class World {
     if (hh === this._furnH) return; this._furnH = hh; this.dirty = true;
     for (const im of this._furnMeshes) { this.layers.furn.remove(im); im.dispose(); }
     this._furnMeshes = [];
-    const by = {}; for (const f of list) (by[f.type] ||= []).push(f);
+    const by = {}, copias = []; for (const f of list) if (f.type === 'poste' || f.type === 'lixeira') { const p = tileToWorld(f.tx, f.ty), x = p.x + f.ox, z = p.z + f.oz; copias.push({ mt: 'c0', tipo: f.type, v: 0, est: 0, ...this.cen.noChao(x, heightAt(s, x, z), z, f.rot), r: f.type === 'poste' ? 2.2 : 0.7, som: f.type === 'poste' ? 1 : 2, fim: f.type === 'poste' ? 0 : 90 }); } else (by[f.type] ||= []).push(f);
+    this.cen.poe('mobilia', copias); // 1.8.7e: poste e lixeira novos, em cópias
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     for (const type in by) {
       const arr = by[type], parts = (this._furnParts[type] ||= type === 'banco' ? partesBancoCaminho(this.kit) : furnParts(this.kit, type));
@@ -384,24 +302,11 @@ export class World {
       }
     }
   }
-  // plantas (fora do Ultra): uma chamada de desenho por tipo e material, em vez de uma por planta
+  // 1.8.7e: plantas e enfeites em cópias (cenario.js); refeitos só quando algo muda
   syncPlants(s) {
-    const C = content(s), list = s.objects.filter(o => C.plants[o.type]); let hh = list.length * 5 + (s._ver || 0);
-    for (const o of list) hh = (hh * 31 + o.id * 3 + o.tx * 7 + o.ty * 13 + Math.round((o.rot || 0) * 100) + Math.round((o.sc || 1) * 100) * 5) | 0;
-    if (hh === this._plantH) return; this._plantH = hh; this.dirty = true;
-    for (const im of this._plantMeshes) { this.layers.objs.remove(im); im.dispose(); }
-    this._plantMeshes = [];
-    const by = {}; for (const o of list) (by[o.type] ||= []).push(o);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const type in by) {
-      const arr = by[type], parts = (this._plantParts[type] ||= groupParts(buildPlant(this.kit, C.plants[type].parecido || type, C.plants[type].cor)));
-      for (const { geo, mat } of parts) {
-        const im = new THREE.InstancedMesh(geo, mat, arr.length);
-        arr.forEach((o, i) => { const p = tileToWorld(o.tx, o.ty); pos.set(p.x, heightAt(s, p.x, p.z), p.z); q.setFromAxisAngle(up, o.rot || 0); sc.setScalar(o.sc || 1); m4.compose(pos, q, sc); im.setMatrixAt(i, m4); });
-        im.instanceMatrix.needsUpdate = true; im.castShadow = im.receiveShadow = !!this.hi; im.computeBoundingSphere();
-        this.layers.objs.add(im); this._plantMeshes.push(im);
-      }
-    }
+    const C = content(s), list = s.objects; let hh = list.length * 5 + (s._ver || 0) * 3 + (s._hver || 0) * 17;
+    for (const o of list) hh = (hh * 31 + o.id * 3 + o.tx * 7 + o.ty * 13 + Math.round((o.rot || 0) * 100) + Math.round((o.sc || 1) * 100) * 5 + (C.plants[o.type] ? 1 : 0)) | 0;
+    if (hh === this._plantH) return; this._plantH = hh; this.dirty = true; this.cen.plantas(s); this.cen.enfeites(s);
   }
   syncStatic(s) {
     const C = content(s);
@@ -416,18 +321,18 @@ export class World {
       for (const [id, v] of map) if (!seen.has(id)) { layer.remove(v.o); freeMerged(v.o); map.delete(id); }
     };
     syncSet(this.maps.habs, this.layers.habs, s.habitats, h => this.habKey(h, s), h => this.buildHabitat(s, h));
-    for (const h of s.habitats) { const e = this.maps.habs.get(h.id); if (e) this.habLevels(e.o, h); }
+    { let ch = ''; const it = []; for (const h of s.habitats) { const e = this.maps.habs.get(h.id); if (!e) continue; this.habLevels(e.o, h); ch += h.id + e.k + ';'; it.push(e.o); } if (ch !== this._cercaK) { this._cercaK = ch; this.cen.poe('cercas', it.flatMap(o => o.userData.itens)); } }
     syncSet(this.maps.facs, this.layers.facs, s.facilities.filter(f => C.facilities[f.type]), f => f.type + f.tx + ',' + f.ty + ':' + (f.dir ?? '-') + ':' + (EST[estadoDe(f)] || 0) + ':' + heightAt(s, ...Object.values(tileToWorld(f.tx, f.ty))).toFixed(1), f => {
       const D = C.facilities[f.type], tp = D.parecido || f.type, o = grupoPredio(this.kit, tp, D, EST[estadoDe(f)] || 0, tp === f.type);
       const p = tileToWorld(f.tx, f.ty); o.position.set(p.x - TILE / 2 + D.w, heightAt(s, p.x - TILE / 2 + D.w, p.z - TILE / 2 + D.h), p.z - TILE / 2 + D.h);
       o.rotation.y = f.type === 'entrada' || f.dir == null ? 0 : DIR_ROT[f.dir]; Object.assign(o.userData, { kind: 'fac', id: f.id }); o.updateMatrixWorld(true); return o; });
     // tocas com vidro: cada uma é refeita só quando muda de lugar, de lado, de altura ou de porta (aberta/fechada)
     syncSet(this.maps.tocas, this.layers.tocas, s.tocas || [], t => { const c = tocaCenter(t); return [t.modelo, t.tx, t.ty, t.dir, t.porta, t.fechada ? 1 : 0, tocaAltura(s, t).toFixed(1), heightAt(s, c.x, c.z).toFixed(1)].join('|'); }, t => {
-      const c = tocaCenter(t), o = buildToca(this.kit, t.modelo, tocaAltura(s, t), ((t.porta ?? (t.dir + 2) % 4) - t.dir + 4) % 4, !!t.fechada, this.glassMat);
-      o.position.set(c.x, heightAt(s, c.x, c.z) + 0.1, c.z); o.rotation.y = DIR_ROT[t.dir]; o.userData = { kind: 'toca', id: t.id }; return o; });
+      const c = tocaCenter(t), o = this.cen.toca(t.modelo, tocaAltura(s, t), ((t.porta ?? (t.dir + 2) % 4) - t.dir + 4) % 4, !!t.fechada, this.glassMat);
+      o.position.set(c.x, heightAt(s, c.x, c.z) + 0.1, c.z); o.rotation.y = DIR_ROT[t.dir]; Object.assign(o.userData, { kind: 'toca', id: t.id }); o.updateMatrixWorld(true); return o; });
+    this.cen.tocasLod([...this.maps.tocas.values()].map(e => e.o));
     this.syncFurn(s);
-    if (!this.ultra) this.syncPlants(s); else syncSet(this.maps.objs, this.layers.objs, s.objects.filter(o => C.plants[o.type]), o => o.type + o.tx + ',' + o.ty + ':' + heightAt(s, ...Object.values(tileToWorld(o.tx, o.ty))).toFixed(1), o => {
-      const m = buildPlant(this.kit, C.plants[o.type].parecido || o.type, C.plants[o.type].cor), p = tileToWorld(o.tx, o.ty); m.position.set(p.x, heightAt(s, p.x, p.z), p.z); m.rotation.y = o.rot || 0; m.scale.setScalar(o.sc || 1); return m; });
+    this.syncPlants(s);
   }
   update(s, dt) {
     this.t += dt; this._s = s;
@@ -436,7 +341,7 @@ export class World {
     this.ruaView.update(s, dt);
     this.obraView.update(s, dt);
     { const hr = hourOf(s.clock.min), on = hr >= 18 || hr < 6.5; if (on !== this.lampOn) { this.lampOn = on; this.kit.lamp.emissiveIntensity = on ? 1.6 : 0; } }
-    this.predView.update(dt, hourOf(s.clock.min));
+    this.predView.update(dt, hourOf(s.clock.min)); this.cen.update(s, dt, hourOf(s.clock.min));
     const C = content(s), m = new THREE.Matrix4(), q = new THREE.Quaternion();
     // animais
     const L = this.hi ? library() : null, seen = new Set();
@@ -581,6 +486,7 @@ export class World {
         for (let j = 0; j < s.litter[k] && c < 500; j++) { const a = (i * 7 + j * 3) % 10 / 10; m.makeRotationY(a * 6); m.setPosition(p.x + (a - 0.5) * 1.4, heightAt(s, p.x, p.z) + 0.05, p.z + (((i + j * 5) % 7) / 7 - 0.5) * 1.4); this.litter.setMatrixAt(c++, m); } }
       this.litter.count = c; this.litter.instanceMatrix.needsUpdate = true;
     }
+    if (this.uAgua) this.uAgua.value = this.t % 3600;
     if (this.waterG.children[0]) this.waterG.children[0].position.y = Math.sin(this.t * 0.8) * 0.02;
     { const B = this.blobs, cap = B.instanceMatrix.count, sv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(); let nb = 0;
       for (let i = 0; i < BL.length && nb < cap; i += 7) { const r = BL[i + 3], dz = BL[i + 6]; p.set(BL[i] + Math.sin(r) * dz, BL[i + 1] + 0.03, BL[i + 2] + Math.cos(r) * dz);
@@ -669,7 +575,7 @@ export class World {
       const f = this.focus(), h = (s.clock.min % 1440) / 60;
       if (this.usky) {
         const dir = this.usky.update(h, this.sun, this.hemi, this.scene.fog, this.camera.position);
-        this.hemi.intensity *= 1.6; this.scene.environmentIntensity *= 1.35; // 1.8.4b: sombra macia e clara (mais luz do céu), sol inteiro
+        this.hemi.intensity *= 1.6; this.scene.environmentIntensity *= 1.35; CEU.k.value = this.scene.environmentIntensity; // 1.8.4b: sombra macia e clara (mais luz do céu), sol inteiro
         this.renderer.toneMappingExposure *= EXPO; RIM.value.copy(this.sun.color).multiplyScalar(0.55 * Math.min(1, this.sun.intensity / 2)); // 1.8.4b: luz de borda com a cor do sol
         const span = Math.min(80, Math.max(25, this.camera.position.distanceTo(new THREE.Vector3(f.x, 0, f.z)) * 0.8));
         Object.assign(this.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span }); this.sun.shadow.camera.updateProjectionMatrix();

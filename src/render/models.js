@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { canopyGeometry, leafMaterial } from './ultra.js';
 
 // ---------- materiais e geometrias com cache por qualidade ----------
 export class Kit {
@@ -23,9 +22,6 @@ export class Kit {
     if (!this.texs.has(key) && make) this.texs.set(key, make());
     if (!this.texs.has(key)) { const c = fn(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (!this.hi) { t.magFilter = THREE.NearestFilter; } t.anisotropy = this.hi ? 4 : 1; this.texs.set(key, t); }
     return this.texs.get(key);
-  }
-  bark(kind) { // casca de árvore real (Poly Haven) no gráfico Ultra
-    return this.tex('bark' + kind, null, () => { const t = new THREE.TextureLoader().load(`./ultra/casca/${kind}_cor.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 3); return t; });
   }
   mesh(geo, mat, shadow = true) { const m = new THREE.Mesh(geo, mat); if (this.hi && shadow) { m.castShadow = true; m.receiveShadow = true; } return m; }
   dispose() { this._netMat?.dispose(); for (const m of this.mats.values()) m.dispose(); for (const g of this.geos.values()) g.dispose(); for (const t of this.texs.values()) t.dispose(); }
@@ -161,32 +157,6 @@ export function buildPerson(kit, color, hat) {
   return g;
 }
 
-// ---------- plantas ----------
-export function buildPlant(kit, type, cor) { // cor: folhagem de planta de DLC que reaproveita o desenho de outra
-  const g = new THREE.Group();
-  const trunk = kit.ultra ? kit.mat('#d8cfc4', { map: kit.bark(type === 'acacia' || type === 'baoba' ? 'acacia' : 'floresta'), rough: 0.95 }) : kit.mat('#6b4b2e'), leaf = c => kit.mat(cor || c);
-  const add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => {
-    if (kit.ultra && geo === kit.sphere(1) && m !== trunk) { // copa realista: cartões de folhas em volta de um miolo escuro
-      const hex = '#' + m.color.getHexString(), key = `can${type}${sx},${sy},${sz}`;
-      const cg = kit.geo(key, () => canopyGeometry(Math.round(Math.min(220, 26 + 42 * sx * sy * sz)), sx, sy, sz, key.length * 97 + Math.round(sx * 100)));
-      const o = kit.mesh(cg, leafMaterial(hex)); o.position.set(x, y, z); g.add(o);
-      const core = kit.mesh(kit.sphere(1), kit.mat(new THREE.Color(hex).multiplyScalar(0.55).getStyle())); core.position.set(x, y, z); core.scale.set(sx * 0.72, sy * 0.72, sz * 0.72); g.add(core); return o;
-    }
-    const o = kit.mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); g.add(o); return o;
-  };
-  switch (type) {
-    case 'acacia': add(kit.cyl(0.12, 0.2, 3), trunk, 0, 1.5, 0); add(kit.sphere(1), leaf('#6f8a35'), 0, 3.2, 0, 2.1, 0.45, 2.1); if (kit.hi) add(kit.sphere(1), leaf('#7d9840'), 0.8, 3.45, 0.4, 1.1, 0.3, 1.1); break;
-    case 'baoba': add(kit.cyl(0.55, 0.85, 4), kit.mat('#8a6f58'), 0, 2, 0); for (let i = 0; i < 4; i++) { const a = i * 1.57; add(kit.cyl(0.08, 0.15, 1.4), trunk, Math.cos(a) * 0.6, 4.4, Math.sin(a) * 0.6).rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); add(kit.sphere(1), leaf('#5e7a2e'), Math.cos(a) * 1.1, 5.1, Math.sin(a) * 1.1, 0.7, 0.4, 0.7); } break;
-    case 'capim_alto': for (let i = 0; i < (kit.hi ? 9 : 5); i++) { const a = i * 2.4; add(kit.cone(0.12, 1), leaf(i % 2 ? '#c7b25a' : '#b39b45'), Math.cos(a) * 0.35, 0.5, Math.sin(a) * 0.35); } break;
-    case 'arbusto_seco': add(kit.sphere(1), leaf('#8a8a4a'), 0, 0.5, 0, 0.8, 0.55, 0.8); break;
-    case 'arvore_floresta': add(kit.cyl(0.2, 0.32, 5), trunk, 0, 2.5, 0); add(kit.sphere(1), leaf('#2f6b2a'), 0, 5.2, 0, 1.8, 1.4, 1.8); add(kit.sphere(1), leaf('#3a7d31'), 0.9, 4.4, 0.3, 1.2, 1, 1.2); add(kit.sphere(1), leaf('#2a5f26'), -0.8, 4.6, -0.4, 1.2, 1, 1.2); break;
-    case 'arvore_cipo': add(kit.cyl(0.22, 0.3, 4.5), trunk, 0, 2.25, 0); add(kit.sphere(1), leaf('#356f2c'), 0, 4.8, 0, 2, 1.3, 2); for (let i = 0; i < 5; i++) { const a = i * 1.25; add(kit.cyl(0.025, 0.025, 2.2), leaf('#4c7a2a'), Math.cos(a) * 1.3, 3.4, Math.sin(a) * 1.3); } break;
-    case 'samambaia': for (let i = 0; i < 6; i++) { const a = i * 1.05; const f = add(kit.cone(0.18, 1.1), leaf('#4f9a3a'), Math.cos(a) * 0.3, 0.45, Math.sin(a) * 0.3); f.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); } break;
-    default: add(kit.sphere(1), leaf('#4c8a35'), 0, 0.6, 0, 0.9, 0.65, 0.9);
-  }
-  return g;
-}
-
 // ---------- móveis dos caminhos (os prédios ficam em predios.js desde a 1.8.7d) ----------
 
 // banco de praça (frente = +z; encosto atrás)
@@ -198,15 +168,7 @@ function bench(kit, add, wood = '#8a5a32') {
 }
 export function buildFurn(kit, type) {
   const g = new THREE.Group(), add = (geo, m, x, y, z) => { const o = kit.mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  if (type === 'poste') {
-    const dark = kit.mat('#2e383f', { metal: 0.5, rough: 0.5 });
-    add(kit.cyl(0.13, 0.17, 0.3), dark, 0, 0.15, 0); add(kit.cyl(0.045, 0.06, 3.5), dark, 0, 1.9, 0);
-    add(kit.box(0.7, 0.07, 0.07), dark, 0.25, 3.62, 0); add(kit.box(0.34, 0.1, 0.24), dark, 0.55, 3.55, 0);
-    add(kit.box(0.28, 0.06, 0.2), kit.lamp, 0.55, 3.48, 0);
-  } else if (type === 'lixeira') {
-    add(kit.cyl(0.21, 0.18, 0.82), kit.mat('#2f7d52'), 0, 0.41, 0); add(kit.cyl(0.235, 0.235, 0.07), kit.mat('#24533a'), 0, 0.86, 0);
-    add(kit.cyl(0.1, 0.1, 0.02), kit.mat('#101512'), 0, 0.9, 0); add(kit.box(0.22, 0.14, 0.02), kit.mat('#e9f3ec'), 0, 0.5, 0.2);
-  } else if (type === 'banco') bench(kit, add);
+  if (type === 'banco') bench(kit, add); // poste e lixeira: desde a 1.8.7e em cercas.js
   return g;
 }
 
@@ -294,29 +256,6 @@ export function mergeRig(root) {
   root.traverse(o => { if (!o.isMesh) groups.push(o); });
   for (const g of groups) mergeStatic(g, skip);
   return root;
-}
-// toca com vidro (1.7.2b): caixa oca de 4 m x 4 m; vidro no lado +z, entrada do animal no lado "porta" (1 = +x, 2 = -z, 3 = -x)
-export function buildToca(kit, modelo, altura, porta, fechada, glassMat) {
-  const g = new THREE.Group(), W = 3.8, T = 0.22, H = altura, md = modelo === 'madeira';
-  const wall = kit.mat(md ? '#8a6236' : '#9a948a', { rough: 0.9 }), roof = kit.mat('#5e4128'), floor = kit.mat(md ? '#6b5a3c' : '#6f6a60'), frame = kit.mat(md ? '#5e4128' : '#6d6862');
-  const add = (geo, m, x, y, z, ry = 0) => { const o = kit.mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
-  add(kit.box(W, 0.6, W), floor, 0, -0.2, 0); // piso e alicerce (cobre pequenos desníveis)
-  add(kit.box(W + 0.5, 0.2, W + 0.5), roof, 0, H + 0.1, 0);
-  if (md) for (const x of [-1.3, 0, 1.3]) add(kit.box(0.16, 0.12, W + 0.7), roof, x, H + 0.26, 0); else add(kit.box(W - 0.6, 0.16, W - 0.6), frame, 0, H + 0.28, 0);
-  // paredes: lado 1 (+x), 2 (-z), 3 (-x). A da entrada tem um vão de 2,4 m
-  const DOOR = 2.4, lado = (k, fn) => { const ry = k === 2 ? 0 : Math.PI / 2, off = W / 2 - T / 2; fn((u, y, len, hh, m) => { const x = k === 1 ? off : k === 3 ? -off : u, z = k === 2 ? -off : (k === 1 ? -u : u); add(kit.box(len, hh, T), m, x, y, z, ry); }); };
-  for (const k of [1, 2, 3]) lado(k, put => {
-    if (k !== porta) { put(0, H / 2, W, H, wall); return; }
-    const sw = (W - DOOR) / 2, top = 0.55;
-    put(-(DOOR + sw) / 2, H / 2, sw, H, wall); put((DOOR + sw) / 2, H / 2, sw, H, wall); put(0, H - top / 2, DOOR, top, wall);
-    if (fechada) put(0, (H - top) / 2, DOOR, H - top, frame); // porta fechada: animais recolhidos para a visita
-  });
-  // lado do vidro: mureta, colunas e viga; o vidro fica fora da junção (material transparente, um só para todas as tocas)
-  const zf = W / 2 - T / 2, sill = 0.45, beam = 0.3;
-  add(kit.box(W, sill, T), wall, 0, sill / 2, zf); add(kit.box(W, beam, T), frame, 0, H - beam / 2, zf);
-  for (const x of [-(W / 2 - T / 2), W / 2 - T / 2]) add(kit.box(T, H, T), frame, x, H / 2, zf);
-  const glass = new THREE.Mesh(kit.box(W - 2 * T, H - sill - beam, 0.06), glassMat); glass.position.set(0, sill + (H - sill - beam) / 2, zf); glass.castShadow = false; glass.renderOrder = 3; g.add(glass);
-  return mergeStatic(g, new Set([glass]));
 }
 // partes de um móvel (poste, lixeira, banco) já juntas por material, para desenhar várias cópias de uma vez (InstancedMesh)
 export const furnParts = (kit, type) => groupParts(buildFurn(kit, type));

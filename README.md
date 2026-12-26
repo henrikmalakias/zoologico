@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.7d
+# Projeto Zoológico — v1.8.7e
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -186,6 +186,14 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Save: SCHEMA 14 (migração 13 → 14: prédios com 85%, espécies que o zoo já tem ou que estão a caminho ficam liberadas, pontos de boas-vindas pelo tempo de jogo). Contrato de DLC: campos opcionais `libera` na espécie e `desgaste` no prédio.
 - Testes: `tests/v187.test.js` (roda sem o modo de teste); os testes antigos rodam com `ZOO_LIBERA=1` (todas as espécies liberadas). Navegador: `tests/v187_browser.py NOVO VELHO` e capturas `tests/v187_shots.py URL PREFIXO`.
 
+
+## Plantas e cenários (1.8.7e)
+- `src/render/natureza.js`: texturas pintadas no jogo (camadas), material único com vento, montador `Broto` (tronco em tubo, copa = miolo + cartões de folhas) e as plantas/enfeites, 3 formatos cada, malha de perto, de longe e de sombra.
+- `src/render/cercas.js`: peças de 2 m (ferro, muro, viveiro, ilha), portões, mirante, tocas, comedouro, bebedouro, muro da rua, ponto, postes e lixeira; desgaste em 2 estágios (70% e 35%).
+- `src/render/cenario.js` (`CenarioView`): tudo entra em lotes de cópias (InstancedMesh); a cada movimento da câmera só o que aparece é copiado, da frente para trás, com troca perto/longe. Também cuida dos enfeites automáticos (sorteio fixo pelo bloco), da cúpula do viveiro, da ponte e da vida (borboletas, vaga-lumes, folhas).
+- `src/render/fundo.js`: morros e mata em volta. `src/render/ultra.js`: chão por bioma, calçamento, margens, água do lago, capim em 9 quadros e a luz do céu resumida em 9 números (`CEU`, `luzCeu`), que substitui a leitura do mapa de reflexos nos materiais foscos.
+- O jogo roda sempre a 30 quadros por segundo (`main.js`, `frame`).
+- Testes: `tests/v187e.test.js`; navegador: `tests/v187e_browser.py NOVO VELHO`; medição em rodízio: `tests/v187e_medir.py NOVO VELHO`; capturas: `tests/v187e_proto.py`.
 
 ## Prédios (1.8.7d)
 - Escolhas do usuário: tema safári com cor por função; desgaste em 2 estágios; toldos, bandeirinhas, balões, fumaça e balanço (a Economia desliga); sem letreiro piscando; versão única com o portão da rua. Protótipo aprovado (enfeite grande no telhado e luz da noite como estavam).

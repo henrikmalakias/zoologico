@@ -62,7 +62,7 @@ class Game {
   }
   applyEco() { this.world.setEco(this.state.settings.economia !== false); }
   frame(t) {
-    if (this.state.settings.economia !== false && t - this.last < 30) { requestAnimationFrame(t2 => this.frame(t2)); return; } // 30 FPS: metade do trabalho da GPU, bem menos calor
+    if (t - this.last < 28) { requestAnimationFrame(t2 => this.frame(t2)); return; } // 1.8.7e: sempre 30 quadros por segundo (telas de 60, 90 e 120 Hz), com ou sem Economia: menos bateria e calor
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
     const s = this.state, now = Date.now();
     const factor = this.live ? 1 : this.ui.parado ? 0 : SPEEDS[s.clock.speed] * timeFactor(s);
