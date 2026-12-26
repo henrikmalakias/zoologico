@@ -24,7 +24,7 @@ export class Kit {
     return this.texs.get(key);
   }
   mesh(geo, mat, shadow = true) { const m = new THREE.Mesh(geo, mat); if (this.hi && shadow) { m.castShadow = true; m.receiveShadow = true; } return m; }
-  dispose() { this._netMat?.dispose(); for (const m of this.mats.values()) m.dispose(); for (const g of this.geos.values()) g.dispose(); for (const t of this.texs.values()) t.dispose(); }
+  dispose() { this.veic?.c.dispose(); this.veic?.v.dispose(); this._netMat?.dispose(); for (const m of this.mats.values()) m.dispose(); for (const g of this.geos.values()) g.dispose(); for (const t of this.texs.values()) t.dispose(); }
 }
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
@@ -193,31 +193,7 @@ export function buildBus(kit) {
 }
 
 // ---------- veículos ----------
-export function buildVehicle(kit, kind) {
-  const g = new THREE.Group(), big = kind === 'caminhao';
-  const L = big ? 5.6 : 3.6, W = big ? 1.6 : 1.4, // 1.7.2e: cabem numa via de 1 bloco (2 m)
-     body = kit.mat('#2f6b4a', { rough: 0.4, metal: 0.3 }), dark = kit.mat('#1b1f22', { rough: 0.3 }), glass = kit.mat('#9fc3d8', { rough: 0.05, metal: 0.5 });
-  const add = (geo, m, x, y, z, o) => { const me = kit.mesh(geo, m); me.position.set(x, y, z); if (o) me.rotation.set(...o); g.add(me); return me; };
-  add(kit.box(W, 0.5, L), body, 0, 0.75, 0);
-  const cabZ = L / 2 - (big ? 1.0 : 0.85);
-  add(kit.box(W - 0.05, 0.85, big ? 1.8 : 1.5), body, 0, 1.4, cabZ);
-  add(kit.box(W - 0.1, 0.5, 0.05), glass, 0, 1.5, cabZ + (big ? 0.91 : 0.76));
-  for (const sx of [-1, 1]) add(kit.box(0.04, 0.45, big ? 1.2 : 0.9), glass, sx * (W / 2 - 0.01), 1.5, cabZ);
-  add(kit.box(W, 0.18, 0.12), dark, 0, 0.62, L / 2);
-  for (const sx of [-1, 1]) add(kit.cyl(0.11, 0.11, 0.06), kit.mat('#fff6c8'), sx * (W / 2 - 0.3), 0.92, L / 2 + 0.02, [Math.PI / 2, 0, 0]);
-  const stripe = add(kit.box(W + 0.02, 0.12, L * 0.9), kit.mat('#f2c230'), 0, 0.95, 0);
-  // jaula na carroceria
-  const bedL = L - (big ? 2.1 : 1.8), bedZ = -L / 2 + bedL / 2 + 0.05, cageH = big ? 2.4 : 1.2, bar = kit.mat('#3a3f44', { metal: 0.6, rough: 0.35 });
-  const nb = big ? 14 : 8;
-  for (let i = 0; i <= nb; i++) for (const sx of [-1, 1]) add(kit.cyl(0.03, 0.03, cageH), bar, sx * (W / 2 - 0.05), 1.0 + cageH / 2, bedZ - bedL / 2 + (bedL * i) / nb);
-  for (const yy of [1.0 + cageH, 1.0 + cageH / 2]) for (const sx of [-1, 1]) add(kit.box(0.05, 0.05, bedL), bar, sx * (W / 2 - 0.05), yy, bedZ);
-  for (let i = 0; i <= 4; i++) add(kit.box(W - 0.1, 0.05, 0.05), bar, 0, 1.0 + cageH, bedZ - bedL / 2 + (bedL * i) / 4);
-  const wheels = [];
-  const wz = [L / 2 - 0.8, -L / 2 + 0.8].concat(big ? [-L / 2 + 1.9] : []);
-  for (const z of wz) for (const sx of [-1, 1]) { const w = add(kit.cyl(0.42, 0.42, 0.3), dark, sx * (W / 2), 0.42, z, [0, 0, Math.PI / 2]); wheels.push(w); add(kit.cyl(0.2, 0.2, 0.31), kit.mat('#8a8f94', { metal: 0.6 }), sx * (W / 2), 0.42, z, [0, 0, Math.PI / 2]); }
-  g.userData = { wheels, bedY: 1.02, bedZ, kind, L };
-  return g;
-}
+export { veiculo as buildVehicle } from './veiculo.js'; // 1.8.7f: veículo de captura no estilo safári
 // ---------- ferramentas ----------
 export function buildTool(kit, tipo) {
   const g = new THREE.Group(); const wood = kit.mat('#8a6236'), metal = kit.mat('#9aa1a8', { metal: 0.7, rough: 0.3 });

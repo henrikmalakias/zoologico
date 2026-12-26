@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { escalaIdade, adultoDe } from '../sim/filhotes.js';
+import { escalaIdade, adultoDe, faseDe, gestacao } from '../sim/filhotes.js';
 import { RuaView } from './rua.js';
 import { ObraView } from './obras.js';
 import { Kit, buildAnimal, animateAnimal, buildPerson, buildFurn, furnParts, mergeStatic, mergeRig, buildVehicle, buildTool, buildCones } from './models.js';
@@ -12,6 +12,10 @@ import { tocaCenter, tocaAltura } from '../sim/tocas.js';
 import { ModelLibrary, animateSDFAnimal, animateSDFHuman, spec as modelSpec } from './library.js';
 import { animateUltraAnimal, animateUltraHuman } from './animUltra.js';
 import { instance as sdfInstance } from './sdfThree.js';
+import { copia, usaPerto } from './bichos/modelo.js'; // 1.8.7f: animais e funcionários novos
+import { varianteDe, individuo, vivo } from './bichos/vivo.js';
+import { aparencia } from './bichos/aparencia.js';
+import { novoModelo } from './library.js';
 import { estilo } from './sdf.js';
 let LIB = null; export const library = () => (LIB ||= new ModelLibrary());
 import { content } from '../content/registry.js';
@@ -57,7 +61,7 @@ function lamaMaterial(tpl, near, nivel) {
   return (U[key] = mudMaterial(near ? U.skinMat : U.farMat, nivel, g.boundingBox.max.y));
 }
 // funcionário no Ultra: 2 aparências por função (pele e cabelo), escolhidas pelo id
-const pessoaU = (st) => { const H = modelSpec('humano'), v = st.role + ((st.id * 7 + 3) % 2 ? '2' : ''); return H?.ultra?.variantes?.[v] ? 'humano:' + v + ':u' : H?.ultra?.variantes?.[st.role] ? 'humano:' + st.role + ':u' : null; };
+const pessoaU = (st) => { if (novoModelo('humano', st.role + '0')) return 'humano:' + st.role + aparencia(st) + ':u'; const H = modelSpec('humano'), v = st.role + ((st.id * 7 + 3) % 2 ? '2' : ''); return H?.ultra?.variantes?.[v] ? 'humano:' + v + ':u' : H?.ultra?.variantes?.[st.role] ? 'humano:' + st.role + ':u' : null; };
 // 1.8.4b: prepara o modelo do estilo novo (cor viva + luz de borda em todos os perfis; pelo e pele fina fora do Leve)
 function pegada(tpl) { const g = tpl.children[0].geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; tpl.userData.pegada = [b.max.x - b.min.x, b.max.z - b.min.z, (b.max.z + b.min.z) / 2]; }
 function prepAnimal(tpl, sp, S, ultra) {
@@ -350,12 +354,12 @@ export class World {
     const BL = []; // 1.8.4b: sombras de contato [x, y, z, giro, largura, comprimento, deslocamento]
     for (const a of s.animals) {
       if (!C.species[a.sp] || a.internado) continue; seen.add(a.id); // internado: está dentro da Clínica veterinária
-      const vkey = (a.sp === 'leao' || a.sp === 'gorila' || C.species[a.sp].dimorfismo ? a.sp + ':' + a.sex : a.sp + ':F') + (this.leve ? ':l' : ':u'); // 1.8.4b: malha do estilo novo (Leve: mais leve)
-      let tpl = null; if (L) { L.request(vkey); tpl = L.get(vkey); if (tpl && !tpl.userData.estilo) prepAnimal(tpl, a.sp, C.species[a.sp], !this.leve); }
+      const fase = faseDe(C.species[a.sp], a), vr = varianteDe(a.sp, a, fase), novo = novoModelo(a.sp, vr), vkey = novo ? a.sp + ':' + vr + (this.leve ? ':l' : ':u') : (a.sp === 'leao' || a.sp === 'gorila' || C.species[a.sp].dimorfismo ? a.sp + ':' + a.sex : a.sp + ':F') + (this.leve ? ':l' : ':u'); // 1.8.4b: malha do estilo novo (Leve: mais leve)
+      let tpl = null; if (L) { L.request(vkey); tpl = L.get(vkey); if (tpl && !tpl.novo && !tpl.userData.estilo) prepAnimal(tpl, a.sp, C.species[a.sp], !this.leve); }
+      let e = this.maps.animals.get(a.id); if (!tpl && e?.tpl) tpl = e.tpl; // 1.8.7f: cresceu e a malha nova ainda está sendo feita: fica com a de antes
       const kind = tpl ? 'sdf' : 'proc';
-      let e = this.maps.animals.get(a.id);
-      if (e && e.kind !== kind) { this.layers.animals.remove(e.o); freeMerged(e.o); e = null; }
-      if (!e) { const o = tpl ? sdfInstance(tpl) : mergeRig(buildAnimal(this.kit, a.sp, a.sex === 'M', C.species[a.sp])); o.userData.kind = 'animal'; o.userData.id = a.id; o.position.set(a.x, 0, a.z); this.layers.animals.add(o); e = { o, px: a.x, pz: a.z, kind }; this.maps.animals.set(a.id, e); }
+      if (e && (e.kind !== kind || (tpl && e.tpl !== tpl))) { this.layers.animals.remove(e.o); freeMerged(e.o); if (e.tpl?.novo) e.o.userData.sdf.mesh.material.dispose(); e = null; }
+      if (!e) { const o = tpl?.novo ? copia(tpl, this.leve) : tpl ? sdfInstance(tpl) : mergeRig(buildAnimal(this.kit, a.sp, a.sex === 'M', C.species[a.sp])); o.userData.kind = 'animal'; o.userData.id = a.id; o.position.set(a.x, 0, a.z); this.layers.animals.add(o); e = { o, px: a.x, pz: a.z, kind, tpl }; if (tpl?.novo) individuo(o, a); this.maps.animals.set(a.id, e); }
       const o = e.o, climbing = a.st === 'climb_up' || a.st === 'climb_down', moving = (Math.hypot(a.x - e.px, a.z - e.pz) > 0.002 || climbing) && dt > 0 && !a.carriedBy;
       const vInst = dt > 0 ? Math.hypot(a.x - e.px, a.z - e.pz) / dt : 0; e.v = (e.v ?? vInst) + (Math.min(vInst, 30) - (e.v ?? vInst)) * Math.min(1, dt * 8);
       e.px = a.x; e.pz = a.z;
@@ -382,25 +386,29 @@ export class World {
           else { e.bathT = 0; if (e.mud) e.mud = Math.max(0, e.mud - dt / 160); }
           animateUltraAnimal(o, a, dt, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < adultoDe(S, a) ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama });
         } else animateSDFAnimal(o, a, dt, moving, a.sp);
-        if (tpl?.userData.estilo) { const d2 = this.camera.position.distanceToSquared(o.position), lim = (this.eco ? 0.6 : 1) * (this.max ? 1 : 0.6), near = this.ultra && tpl.userData.ultra && d2 < (e.near ? 1900 : 1500) * lim; e.near = near; for (const c of o.children) if (c.userData.fur) c.visible = near && (!c.userData.juba || d2 < (this.eco ? 500 : 1100) * (this.max ? 1 : 0.6)); /* 1.8.2: Economia encurta a distância do pelo e da juba; 1.8.4b: Equilibrado também */ const wet = (a._wet || 0) > 0.2 && !a.carriedBy;
+        if (tpl?.novo) { // 1.8.7f: uma malha só, perto ou longe, e o estado do animal no próprio material
+          const d2 = this.camera.position.distanceToSquared(o.position) / (esc * esc), lim = (this.leve ? 110 : this.max ? 520 : 330) * (this.eco ? 0.6 : 1) * tpl.tam, near = d2 < lim * (e.near ? 1.25 : 1); e.near = near; usaPerto(o, near); const h = a.hab && s.habitats.find(q => q.id === a.hab), g = a.gest ? gestacao(s, a) : null;
+          vivo(o, a, { dt, eco: this.eco, perto: near, moving, lama: e.mud || 0, molhado: (a._wet || 0) > 0.2 && !a.carriedBy ? 1 : 0, sujo: h ? Math.max(0, Math.min(1, (0.6 - (h.clean ?? 1)) / 0.5)) : 0, idoso: fase === 'idoso' ? 1 : 0, gravida: g ? Math.max(0, (g.pct - 0.15) / 0.85) : 0 });
+          if (!this.leve && !this.eco && o.userData.sdf.jato && near && d2 < 2000) this.fxJato(o, dt);
+        } else if (tpl?.userData.estilo) { const d2 = this.camera.position.distanceToSquared(o.position), lim = (this.eco ? 0.6 : 1) * (this.max ? 1 : 0.6), near = this.ultra && tpl.userData.ultra && d2 < (e.near ? 1900 : 1500) * lim; e.near = near; for (const c of o.children) if (c.userData.fur) c.visible = near && (!c.userData.juba || d2 < (this.eco ? 500 : 1100) * (this.max ? 1 : 0.6)); /* 1.8.2: Economia encurta a distância do pelo e da juba; 1.8.4b: Equilibrado também */ const wet = (a._wet || 0) > 0.2 && !a.carriedBy;
           const nl = e.mud > 0.66 ? 1 : e.mud > 0.33 ? 2 : e.mud > 0.04 ? 3 : 0;
           o.children[0].material = nl && !(wet && nl > 1) ? lamaMaterial(tpl, near, nl) : wet ? wetMaterial(tpl, near) : near ? tpl.userData.skinMat : tpl.userData.farMat;
           if (!this.leve && !this.eco && o.userData.sdf.jato && near && d2 < 2000) this.fxJato(o, dt); }
       } else animateAnimal(o, a, dt, moving);
     }
     this.tickJato(dt);
-    for (const [id, e] of this.maps.animals) if (!seen.has(id)) { this.layers.animals.remove(e.o); freeMerged(e.o); this.maps.animals.delete(id); }
+    for (const [id, e] of this.maps.animals) if (!seen.has(id)) { this.layers.animals.remove(e.o); freeMerged(e.o); if (e.tpl?.novo) e.o.userData.sdf.mesh.material.dispose(); this.maps.animals.delete(id); }
     // equipe
     const ss = new Set();
     for (const st of s.staff) {
       ss.add(st.id); const pu = pessoaU(st), key = pu ? (this.leve ? pu.replace(/:u$/, ':l') : pu) : 'humano:' + st.role;
       let tpl = null; if (L) { L.request(key); tpl = L.get(key); if (!tpl && /:[ul]$/.test(key)) { L.request('humano:' + st.role); tpl = L.get('humano:' + st.role); } } // enquanto o Ultra gera, usa o do Alto
-      if (tpl && /:[ul]$/.test(key) && tpl === L.get(key)) { tpl.userData.pessoaU = true; if (!tpl.userData.grade) { tpl.userData.grade = true; gradeMaterial(tpl.children[0].material, SAT.humano); pegada(tpl); } }
+      if (tpl?.novo) tpl.userData.pessoaU = true; else if (tpl && /:[ul]$/.test(key) && tpl === L.get(key)) { tpl.userData.pessoaU = true; if (!tpl.userData.grade) { tpl.userData.grade = true; gradeMaterial(tpl.children[0].material, SAT.humano); pegada(tpl); } }
       const kind = tpl ? 'sdf' : 'proc';
       let e = this.maps.staff.get(st.id);
       if (e && e.tpl !== tpl && tpl) { this.layers.staff.remove(e.o); if (e.tool) e.tool.parent?.remove(e.tool); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
       if (e && e.kind !== kind) { this.layers.staff.remove(e.o); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
-      if (!e) { const R = C.roles[st.role]; const o = tpl ? sdfInstance(tpl) : buildPerson(this.kit, R?.cor || '#888', st.role === 'seguranca' ? '#111' : st.role === 'tratador' ? '#6b8e23' : null); o.userData.kind = 'staff'; o.userData.id = st.id; this.layers.staff.add(o); e = { o, px: st.x, pz: st.z, kind, t: 0, tpl }; this.maps.staff.set(st.id, e); }
+      if (!e) { const R = C.roles[st.role]; const o = tpl?.novo ? copia(tpl, this.leve) : tpl ? sdfInstance(tpl) : buildPerson(this.kit, R?.cor || '#888', st.role === 'seguranca' ? '#111' : st.role === 'tratador' ? '#6b8e23' : null); o.userData.kind = 'staff'; o.userData.id = st.id; this.layers.staff.add(o); e = { o, px: st.x, pz: st.z, kind, t: 0, tpl }; this.maps.staff.set(st.id, e); }
       // 1.7.3: em casa (folga) ou dentro do Centro de cuidados: não aparece
       if (st.fora || st.dentro) { e.o.visible = false; if (e.veh) e.veh.visible = false; e.px = st.x; e.pz = st.z; this.fxSparks(st.id, null); this.fxDart(st.id, null); continue; }
       if (e.veh) e.veh.visible = true;
@@ -441,6 +449,7 @@ export class World {
       if (kind === 'sdf' && tpl?.userData.pessoaU) animateUltraHuman(e.o, dt, { moving: moving && !driving, v: e.v, base: 1.5 * (0.8 + 0.1 * (st.attrs?.rapidez ?? 3)) * (this.moveMul || 1), eco: this.eco }, action, this.t);
       else if (kind === 'sdf') animateSDFHuman(e.o, dt, moving && !driving, action, this.t);
       else { e.o.position.y = sy + (moving ? Math.abs(Math.sin(this.t * 9)) * 0.06 : 0); e.o.userData.body.rotation.x = working ? 0.35 + Math.sin(this.t * 5) * 0.12 : 0; }
+      if (tpl?.novo) { const d2 = this.camera.position.distanceToSquared(e.o.position), near = d2 < (this.leve ? 130 : this.max ? 560 : 340) * (this.eco ? 0.6 : 1) * (e.near ? 1.25 : 1); e.near = near; usaPerto(e.o, near); }
       // efeitos: faíscas, cones, dardo
       this.fxSparks(st.id, action === 'soldar' ? e.o : null, dt);
       this.fxCones(st.id, t?.type === 'repair' && hab ? tileToWorld(hab.gateOut[0], hab.gateOut[1]) : null, hab?.side);
