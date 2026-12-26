@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.7c';
+export const APP_VERSION = '1.8.7d';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,16 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.7d', data: '25/12/2026', titulo: 'Versão 1.8.7d: prédios novos', itens: [
+    'Todos os prédios ganharam desenho novo, no estilo safári: madeira, pedra, telhado de telha, janelas, portas, toldo e letreiro. A cor mostra a função: laranja é lanche, azul é banheiro, roxo é loja, verde é equipe',
+    'Fácil de achar de cima: hambúrguer gigante na lanchonete, presente na loja, patinho no banheiro da família, chapéu de safári na casa da equipe e cruz verde na clínica',
+    'De perto e no AO VIVO: cozinha com balcão, vitrine com bichinhos de pelúcia, refeitório da equipe, comida nas mesas, playground com gangorra e girafa de medir altura',
+    'À noite as janelas, os letreiros e os lampiões acendem e iluminam o chão',
+    'Movimento de perto: toldos, bandeirinhas e balões ao vento, fumaça na chaminé e balanço (a Economia deixa tudo parado)',
+    'Prédio velho aparece velho: abaixo de 50% a tinta desbota e mancha; abaixo de 25% surgem tábuas pregadas, telha faltando e letreiro torto. Reformar deixa novinho',
+    'Portão da rua e bilheteria novos, com um leão e um elefante recebendo os visitantes',
+    'Nada mudou no jogo: tamanhos, portas, filas, obras, preços e o seu save continuam iguais',
+  ] },
   { versao: '1.8.7c', data: '25/12/2026', titulo: 'Versão 1.8.7c: rádio da equipe e imprevistos', itens: [
     'Rádio da equipe: os alertas não pausam mais o jogo. Alguém da equipe chama pelo rádio com uma frase curta e respostas prontas. O tempo só para quando você abre uma mensagem e volta sozinho assim que você decide. O que ficou sem resposta espera no botão Rádio (dá para mudar em Configurações)',
     'Gripe que passa: às vezes um animal fica doente e a gripe pega nos outros do mesmo recinto (sujo ou cheio passa mais rápido; as Vacinas ajudam). Use a Quarentena: o doente vai para a clínica e a gripe para de passar',

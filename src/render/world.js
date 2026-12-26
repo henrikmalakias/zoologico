@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { escalaIdade, adultoDe } from '../sim/filhotes.js';
 import { RuaView } from './rua.js';
 import { ObraView } from './obras.js';
-import { Kit, buildAnimal, animateAnimal, buildPerson, buildPlant, buildFacility, buildFurn, furnParts, groupParts, mergeStatic, mergeRig, buildVehicle, buildTool, buildCones, buildToca } from './models.js';
+import { Kit, buildAnimal, animateAnimal, buildPerson, buildPlant, buildFurn, furnParts, groupParts, mergeStatic, mergeRig, buildVehicle, buildTool, buildCones, buildToca } from './models.js';
+import { preparaPredios, grupoPredio, partesBancoCaminho, PrediosView } from './predios.js'; // 1.8.7d
+import { estadoDe } from '../sim/gastos.js';
 import { tocaCenter, tocaAltura } from '../sim/tocas.js';
 import { ModelLibrary, animateSDFAnimal, animateSDFHuman, spec as modelSpec } from './library.js';
 import { animateUltraAnimal, animateUltraHuman } from './animUltra.js';
@@ -19,6 +21,7 @@ import { RIM, SAT, UltraSky, loadTerrainArrays, terrainData, fillTerrainData, te
 const giro = (cur, alvo, dt, taxa) => { if (cur === undefined) return alvo; const d = ((alvo - cur + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, m = taxa * dt; return Math.abs(d) <= m ? alvo : cur + Math.sign(d) * m; };
 const suave = f => f * f * (3 - 2 * f);
 
+const EST = { velho: 1, ruim: 2 }; // desgaste do prédio no desenho
 const C3 = c => new THREE.Color(c);
 const freeMerged = o => o.traverse(m => { if (m.userData?.merged) m.geometry.dispose(); });
 // pedras do muro (clara, para ser tingida pela cor do desgaste)
@@ -73,7 +76,7 @@ export class World {
     // Leve (baixo) = animais e funcionários do estilo novo com malha mais leve, sem sombra do sol, céu simples;
     // Equilibrado (alto) = céu 360°, terreno com textura, capim e pelo mais curto; Máximo (ultra) = tudo.
     this.q = q; this.perfil = PERFIL[q] || 'leve'; this.leve = this.perfil === 'leve'; this.max = this.perfil === 'maximo';
-    this.hi = true; this.ultra = !this.leve; this.kit = new Kit(this.leve ? 'alto' : 'ultra');
+    this.hi = true; this.ultra = !this.leve; this.kit = new Kit(this.leve ? 'alto' : 'ultra'); preparaPredios(this.kit, this.leve);
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: !this.leve, powerPreference: this.leve ? 'low-power' : 'high-performance' });
     r.setPixelRatio(this.pixelRatio() * (this.pxScale ?? 1));
     r.setSize(this.container.clientWidth, this.container.clientHeight);
@@ -122,7 +125,8 @@ export class World {
     this.layers = {}; for (const k of ['habs', 'facs', 'objs', 'tocas', 'furn', 'animals', 'staff', 'fx']) { this.layers[k] = new THREE.Group(); sc.add(this.layers[k]); }
     this.maps = { habs: new Map(), facs: new Map(), objs: new Map(), tocas: new Map(), furn: new Map(), animals: new Map(), staff: new Map() }; this._furnH = null; this._furnParts = {}; this._furnMeshes = []; this._plantH = null; this._plantParts = {}; this._plantMeshes = [];
     this.kit.lamp = this.hi ? new THREE.MeshStandardMaterial({ color: '#fff4c8', emissive: '#ffc766', emissiveIntensity: 0 }) : new THREE.MeshLambertMaterial({ color: '#fff4c8', emissive: '#ffc766' }); this.kit.lamp.emissiveIntensity = 0; this.lampOn = false;
-    this.ruaView = new RuaView(this.kit, sc); // 1.7.3: rua da frente
+    this.predView = new PrediosView(sc, this); // 1.8.7d: prédios (perto/longe, vento, noite, fumaça)
+    this.ruaView = new RuaView(this.kit, sc); this.predView.extras.push(this.ruaView.portao); // 1.7.3: rua da frente
     this.obraView = new ObraView(this.kit, sc, this); // 1.8.3: obras com tapume, andaime, operários e guindaste
     // visitantes instanciados
     const cap = 220; // 1.7.3: até 100 visitantes + as crianças das famílias
@@ -148,7 +152,7 @@ export class World {
   setQuality(q, s) { if (q === this.q) return; this.dispose(); this.build(q); if (s) this.update(s, 0); }
   dispose() {
     this.renderer.forceContextLoss?.(); this.renderer.dispose(); this.renderer.domElement.remove(); // libera a memória da GPU do contexto antigo
-    this.kit.lamp?.dispose(); this.kit.dispose(); this.ttex.dispose(); // 1.7.2d: estas três chamadas estavam dentro do comentário da linha acima
+    this.kit.lamp?.dispose(); this.predView?.dispose(); this.kit.predios?.dispose(); this.kit.dispose(); this.ttex.dispose(); // 1.7.2d: estas três chamadas estavam dentro do comentário da linha acima
     this.glassMat?.dispose(); this.waterMat?.dispose(); this.ground?.material?.dispose?.();
     this.blobs?.userData.tex.dispose(); this.blobs?.material.dispose(); this.usky?.dispose(); this.grass?.dispose(); this.tarr?.cor.dispose(); this.tarr?.nor.dispose(); this.tdata?.dispose(); this.waterMat.normalMap?.dispose(); this.lakeMat?.dispose(); this.lakeMat = null;
     this.usky = this.grass = this.tarr = this.tdata = null; this.obraView?.dispose();
@@ -371,7 +375,7 @@ export class World {
     const by = {}; for (const f of list) (by[f.type] ||= []).push(f);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     for (const type in by) {
-      const arr = by[type], parts = (this._furnParts[type] ||= furnParts(this.kit, type));
+      const arr = by[type], parts = (this._furnParts[type] ||= type === 'banco' ? partesBancoCaminho(this.kit) : furnParts(this.kit, type));
       for (const { geo, mat } of parts) {
         const im = new THREE.InstancedMesh(geo, mat, arr.length);
         arr.forEach((f, i) => { const p = tileToWorld(f.tx, f.ty), x = p.x + f.ox, z = p.z + f.oz; pos.set(x, heightAt(s, x, z), z); q.setFromAxisAngle(up, f.rot); m4.compose(pos, q, one); im.setMatrixAt(i, m4); });
@@ -413,10 +417,10 @@ export class World {
     };
     syncSet(this.maps.habs, this.layers.habs, s.habitats, h => this.habKey(h, s), h => this.buildHabitat(s, h));
     for (const h of s.habitats) { const e = this.maps.habs.get(h.id); if (e) this.habLevels(e.o, h); }
-    syncSet(this.maps.facs, this.layers.facs, s.facilities.filter(f => C.facilities[f.type]), f => f.type + f.tx + ',' + f.ty + ':' + (f.dir ?? '-') + ':' + heightAt(s, ...Object.values(tileToWorld(f.tx, f.ty))).toFixed(1), f => {
-      const D = C.facilities[f.type], o = buildFacility(this.kit, D.parecido || f.type, D);
+    syncSet(this.maps.facs, this.layers.facs, s.facilities.filter(f => C.facilities[f.type]), f => f.type + f.tx + ',' + f.ty + ':' + (f.dir ?? '-') + ':' + (EST[estadoDe(f)] || 0) + ':' + heightAt(s, ...Object.values(tileToWorld(f.tx, f.ty))).toFixed(1), f => {
+      const D = C.facilities[f.type], tp = D.parecido || f.type, o = grupoPredio(this.kit, tp, D, EST[estadoDe(f)] || 0, tp === f.type);
       const p = tileToWorld(f.tx, f.ty); o.position.set(p.x - TILE / 2 + D.w, heightAt(s, p.x - TILE / 2 + D.w, p.z - TILE / 2 + D.h), p.z - TILE / 2 + D.h);
-      o.rotation.y = f.type === 'entrada' || f.dir == null ? 0 : DIR_ROT[f.dir]; o.userData = { kind: 'fac', id: f.id }; return mergeStatic(o); });
+      o.rotation.y = f.type === 'entrada' || f.dir == null ? 0 : DIR_ROT[f.dir]; Object.assign(o.userData, { kind: 'fac', id: f.id }); o.updateMatrixWorld(true); return o; });
     // tocas com vidro: cada uma é refeita só quando muda de lugar, de lado, de altura ou de porta (aberta/fechada)
     syncSet(this.maps.tocas, this.layers.tocas, s.tocas || [], t => { const c = tocaCenter(t); return [t.modelo, t.tx, t.ty, t.dir, t.porta, t.fechada ? 1 : 0, tocaAltura(s, t).toFixed(1), heightAt(s, c.x, c.z).toFixed(1)].join('|'); }, t => {
       const c = tocaCenter(t), o = buildToca(this.kit, t.modelo, tocaAltura(s, t), ((t.porta ?? (t.dir + 2) % 4) - t.dir + 4) % 4, !!t.fechada, this.glassMat);
@@ -432,6 +436,7 @@ export class World {
     this.ruaView.update(s, dt);
     this.obraView.update(s, dt);
     { const hr = hourOf(s.clock.min), on = hr >= 18 || hr < 6.5; if (on !== this.lampOn) { this.lampOn = on; this.kit.lamp.emissiveIntensity = on ? 1.6 : 0; } }
+    this.predView.update(dt, hourOf(s.clock.min));
     const C = content(s), m = new THREE.Matrix4(), q = new THREE.Quaternion();
     // animais
     const L = this.hi ? library() : null, seen = new Set();

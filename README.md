@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.7c
+# Projeto Zoológico — v1.8.7d
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -186,6 +186,15 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Save: SCHEMA 14 (migração 13 → 14: prédios com 85%, espécies que o zoo já tem ou que estão a caminho ficam liberadas, pontos de boas-vindas pelo tempo de jogo). Contrato de DLC: campos opcionais `libera` na espécie e `desgaste` no prédio.
 - Testes: `tests/v187.test.js` (roda sem o modo de teste); os testes antigos rodam com `ZOO_LIBERA=1` (todas as espécies liberadas). Navegador: `tests/v187_browser.py NOVO VELHO` e capturas `tests/v187_shots.py URL PREFIXO`.
 
+
+## Prédios (1.8.7d)
+- Escolhas do usuário: tema safári com cor por função; desgaste em 2 estágios; toldos, bandeirinhas, balões, fumaça e balanço (a Economia desliga); sem letreiro piscando; versão única com o portão da rua. Protótipo aprovado (enfeite grande no telhado e luz da noite como estavam).
+- `src/render/predios.js`: `Malha` monta cada prédio por código numa malha só, com os atributos `color` e `aux` (camada da textura, luz da noite, vento, brilho). `PREDIOS.<tipo>(m, w, d, cor)` desenha; a frente é +z e `m.det` separa a versão de perto da de longe. Peças prontas: `corpo`, `telhado2`, `telhado4`, `toldo`, `janela`, `porta`, `letreiro`, `lampiao`, `vaso`...
+- Textura: uma `DataArrayTexture` com 13 camadas pintadas em canvas (512 px; 256 no Leve): reboco, madeira, telha, pedra, letreiros, adesivos. O alfa é o relevo. Um material por estágio de desgaste (`materialPredio`), com vento, luz da noite e manchas no shader: 1 chamada de desenho por prédio.
+- `PrediosView`: troca perto/longe (24 m no Leve, 32 m no Equilibrado, 44 m no Máximo; de perto a sombra usa a malha simples), hora da luz, fumaça e luz quente no chão. Na Economia o tempo do vento para e a fumaça some.
+- Desgaste: `estadoDe(f)` (gastos.js) entra na chave de `syncStatic`, então o prédio é redesenhado só quando muda de estágio ou é reformado.
+- Banco dos caminhos: mesmo desenho, em malha leve (`partesBancoCaminho`). O portão da rua é `PREDIOS.portao`, colocado por `rua.js`.
+- Save igual (SCHEMA 16). Contrato de DLC sem campo novo. Testes: `tests/v187d.test.js`; navegador `tests/v187d_browser.py NOVO VELHO`, medição `tests/v187d_medir.py URL` e capturas `tests/v187d_shots.py`.
 
 ## Imprevistos e rádio da equipe (1.8.7c)
 - Escolhas do usuário: prêmio e multa conforme a receita do zoo (nota 5 = 1,5 dia de receita, 4 = meio dia, 3 = nada, 2 = −meio dia, 1 = −1 dia; VIP = metade da nota 5); subgerente resolve conforme a habilidade com o app fechado; fuga com sinal antes; alertas viram um rádio da equipe que não pausa o jogo (o tempo só para com a mensagem aberta e volta sozinho ao decidir).
