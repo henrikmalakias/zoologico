@@ -36,7 +36,7 @@ SETUP = """([Q, FILA]) => { const g = window.__game, s = g.state, A = window.__a
   g.controls.apply = () => {}; g.controls.update = () => {}; s.clock.speed = 0; return r; }"""
 CAM = """([v]) => { const g = window.__game, s = g.state, c = g.world.camera, P = {
    savana_cima: [[-12, 25, 33], [-12, 0.5, 4.5]], floresta_cima: [[16, 25, 33], [16, 1.5, 4.5]], savana_perto: [[-15.5, 2.3, 12.6], [-9, 1.9, 0]], floresta_perto: [[13, 2.3, 13], [18, 2.3, 1]],
-   savana_fora: [[-20, 3.4, 21], [-12, 2.2, 10]], floresta_fora: [[8, 3.4, 21], [15, 2.4, 10]], geral: [[2, 60, 70], [2, 0, 4]], longe: [[2, 26, 62], [2, 3, 0]], fila1: [[-23.5, 3.2, 31.6], [-23.5, 2.5, 23]], fila2: [[-1.5, 3.2, 31.6], [-1.5, 2.5, 23]], cerca: [[-24, 7.5, 2], [-24, 0.9, -10.5]], cerca2: [[-17.5, 2.6, -5.2], [-21, 1.2, -11]], ilha: [[17, 13, 9], [17, 0, -20]], rua: [[-14, 13, 66], [2, 0, 33]], rua_perto: [[-5, 2.4, 44], [-10.5, 1.8, 35]], muro_rua: [[14, 2.2, 42], [20, 1.6, 31]], mobilia: [[-9, 2.6, 22.5], [-13, 1.4, 14.5]],
+   savana_fora: [[-20, 3.4, 21], [-12, 2.2, 10]], floresta_fora: [[8, 3.4, 21], [15, 2.4, 10]], geral: [[2, 60, 70], [2, 0, 4]], longe: [[2, 26, 62], [2, 3, 0]], fila1: [[-23.5, 3.2, 31.6], [-23.5, 2.5, 23]], planta1: [[-29.5, 2.7, 30.5], [-29.5, 2.4, 23]], planta2: [[-20.5, 1.5, 27.6], [-20.5, 0.6, 23]], planta3: [[-6.5, 3.6, 32], [-6.5, 3.1, 23]], planta4: [[2.2, 1.5, 27.4], [2.2, 0.6, 23]], fila2: [[-1.5, 3.2, 31.6], [-1.5, 2.5, 23]], cerca: [[-24, 7.5, 2], [-24, 0.9, -10.5]], cerca2: [[-17.5, 2.6, -5.2], [-21, 1.2, -11]], ilha: [[17, 13, 9], [17, 0, -20]], rua: [[-14, 13, 66], [2, 0, 33]], rua_perto: [[-5, 2.4, 44], [-10.5, 1.8, 35]], muro_rua: [[14, 2.2, 42], [20, 1.6, 31]], mobilia: [[-9, 2.6, 22.5], [-13, 1.4, 14.5]],
    ...(window.__cams || {}) };
   const noite = v.endsWith('_noite'), k = v.replace(/_(dia|noite)$/, ''); s.clock.min = Math.floor(s.clock.min / 1440) * 1440 + (noite ? 21 : 10.5) * 60; const [p, t] = P[k]; c.position.set(...p); c.lookAt(...t); c.updateMatrixWorld(); s.clock.speed = 0; g.lastInput = performance.now() + 1e7;
   for (const [id, x, z, rot, st, cy] of window.__fixo) { const a = s.animals.find(q => q.id === id); if (a) { a.x = x; a.z = z; a.rot = rot; a.st = st; if (cy) a.cy = cy; } } g.world.dirty = true; }"""
@@ -46,7 +46,7 @@ async def main():
         pg = await (await b.new_context(viewport={'width': LW, 'height': LH})).new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' or 'THREE' in m.text else None)
         await pg.goto(URL); await pg.wait_for_timeout(2500); await pg.click('text=Vamos lá!'); await pg.wait_for_timeout(300)
-        print(await pg.evaluate(SETUP, [Q, any('fila' in v or 'cerca' in v or 'ilha' in v for v in VISTAS)])); await pg.wait_for_timeout(14000)
+        print(await pg.evaluate(SETUP, [Q, any('fila' in v or 'planta' in v or 'cerca' in v or 'ilha' in v for v in VISTAS)])); await pg.wait_for_timeout(14000)
         for v in VISTAS:
             await pg.evaluate(CAM, [v]); await pg.wait_for_timeout(2500); await pg.screenshot(path=f'{OUT}{PRE}_{v}.png')
         print('info', await pg.evaluate("() => { const w = window.__game.world; w.render(); const i = w.renderer.info.render; return [i.calls, i.triangles]; }"))
