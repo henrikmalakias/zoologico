@@ -14,6 +14,9 @@ import { animateUltraAnimal, animateUltraHuman } from './animUltra.js';
 import { instance as sdfInstance } from './sdfThree.js';
 import { copia, usaPerto } from './bichos/modelo.js'; // 1.8.7f: animais e funcionários novos
 import { varianteDe, individuo, vivo } from './bichos/vivo.js';
+import { animaBicho } from './bichos/anima.js';
+import { animaPessoa } from './bichos/pessoa.js';
+import { ferramenta } from './ferramentas.js';
 import { aparencia } from './bichos/aparencia.js';
 import { novoModelo } from './library.js';
 import { estilo } from './sdf.js';
@@ -30,6 +33,8 @@ const suave = f => f * f * (3 - 2 * f);
 
 const EST = { velho: 1, ruim: 2 }; // desgaste do prédio no desenho
 const C3 = c => new THREE.Color(c);
+// 1.8.7f: libera o material e os ossos de um animal ou funcionário que saiu do mapa
+const solta = e => { if (!e?.tpl?.novo) return; const m = e.o.userData.sdf.mesh; m.material.dispose(); m.skeleton.dispose(); };
 const freeMerged = o => o.traverse(m => { if (m.userData?.merged) m.geometry.dispose(); });
 // pedras do muro (clara, para ser tingida pela cor do desgaste)
 const stoneWall = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -351,6 +356,7 @@ export class World {
     const L = this.hi ? library() : null, seen = new Set();
     // 1.7.2e: animal sedado sendo carregado sobe na carroceria em vez de aparecer lá de repente
     const carga = new Map(); for (const st of s.staff) { const t = st.task; if (t && t.phase === 'load' && t.work0 > 0) carga.set(t.target, { id: st.id, f: suave(1 - Math.min(1, Math.max(0, t.work) / t.work0)) }); }
+    this._n = (this._n || 0) + 1; this.camera.updateMatrixWorld(); (this._fr ||= new THREE.Frustum()).setFromProjectionMatrix((this._pm ||= new THREE.Matrix4()).multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     const BL = []; // 1.8.4b: sombras de contato [x, y, z, giro, largura, comprimento, deslocamento]
     for (const a of s.animals) {
       if (!C.species[a.sp] || a.internado) continue; seen.add(a.id); // internado: está dentro da Clínica veterinária
@@ -358,7 +364,7 @@ export class World {
       let tpl = null; if (L) { L.request(vkey); tpl = L.get(vkey); if (tpl && !tpl.novo && !tpl.userData.estilo) prepAnimal(tpl, a.sp, C.species[a.sp], !this.leve); }
       let e = this.maps.animals.get(a.id); if (!tpl && e?.tpl) tpl = e.tpl; // 1.8.7f: cresceu e a malha nova ainda está sendo feita: fica com a de antes
       const kind = tpl ? 'sdf' : 'proc';
-      if (e && (e.kind !== kind || (tpl && e.tpl !== tpl))) { this.layers.animals.remove(e.o); freeMerged(e.o); if (e.tpl?.novo) e.o.userData.sdf.mesh.material.dispose(); e = null; }
+      if (e && (e.kind !== kind || (tpl && e.tpl !== tpl))) { this.layers.animals.remove(e.o); freeMerged(e.o); solta(e); e = null; }
       if (!e) { const o = tpl?.novo ? copia(tpl, this.leve) : tpl ? sdfInstance(tpl) : mergeRig(buildAnimal(this.kit, a.sp, a.sex === 'M', C.species[a.sp])); o.userData.kind = 'animal'; o.userData.id = a.id; o.position.set(a.x, 0, a.z); this.layers.animals.add(o); e = { o, px: a.x, pz: a.z, kind, tpl }; if (tpl?.novo) individuo(o, a); this.maps.animals.set(a.id, e); }
       const o = e.o, climbing = a.st === 'climb_up' || a.st === 'climb_down', moving = (Math.hypot(a.x - e.px, a.z - e.pz) > 0.002 || climbing) && dt > 0 && !a.carriedBy;
       const vInst = dt > 0 ? Math.hypot(a.x - e.px, a.z - e.pz) / dt : 0; e.v = (e.v ?? vInst) + (Math.min(vInst, 30) - (e.v ?? vInst)) * Math.min(1, dt * 8);
@@ -384,11 +390,13 @@ export class World {
             if (a.sp === 'elefante') lama = fundo < 1.2 && (e.bathT % 14) > 7 ? 1 : 2; else lama = fundo < (a.sp === 'hipopotamo' ? 0.6 : 0.9) ? 1 : 0;
             if (lama === 1 && e.bathT > 1.5) e.mud = 1; }
           else { e.bathT = 0; if (e.mud) e.mud = Math.max(0, e.mud - dt / 160); }
-          animateUltraAnimal(o, a, dt, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < adultoDe(S, a) ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama });
+          if (!tpl.novo) animateUltraAnimal(o, a, dt, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < adultoDe(S, a) ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama });
         } else animateSDFAnimal(o, a, dt, moving, a.sp);
-        if (tpl?.novo) { // 1.8.7f: uma malha só, perto ou longe, e o estado do animal no próprio material
+        if (tpl?.novo) { // 1.8.7f: uma malha só, perto ou longe; estado do animal no material; anima só quem aparece na tela (de longe, menos vezes)
           const d2 = this.camera.position.distanceToSquared(o.position) / (esc * esc), lim = (this.leve ? 110 : this.max ? 520 : 330) * (this.eco ? 0.6 : 1) * tpl.tam, near = d2 < lim * (e.near ? 1.25 : 1); e.near = near; usaPerto(o, near); const h = a.hab && s.habitats.find(q => q.id === a.hab), g = a.gest ? gestacao(s, a) : null;
-          vivo(o, a, { dt, eco: this.eco, perto: near, moving, lama: e.mud || 0, molhado: (a._wet || 0) > 0.2 && !a.carriedBy ? 1 : 0, sujo: h ? Math.max(0, Math.min(1, (0.6 - (h.clean ?? 1)) / 0.5)) : 0, idoso: fase === 'idoso' ? 1 : 0, gravida: g ? Math.max(0, (g.pct - 0.15) / 0.85) : 0 });
+          const doente = vivo(o, a, { dt, lama: e.mud || 0, molhado: (a._wet || 0) > 0.2 && !a.carriedBy ? 1 : 0, sujo: h ? Math.max(0, Math.min(1, (0.6 - (h.clean ?? 1)) / 0.5)) : 0, idoso: fase === 'idoso' ? 1 : 0 });
+          e.dtA = (e.dtA || 0) + dt; if (this.naTela(o, tpl.raio * esc) && (near || (this._n + a.id) % (d2 > 1600 ? 3 : 2) === 0)) {
+            animaBicho(o, a, e.dtA, { sd: modelSpec(a.sp), moving, v: e.v || 0, base: speedOf(s, a.sp) * (a.age < adultoDe(S, a) ? 0.8 : 1) * (this.moveMul || 1), eco: this.eco, lama, perto: near, fase, filhote: fase === 'bebe' || fase === 'jovem', gravida: g ? Math.max(0, (g.pct - 0.1) / 0.9) : 0, doente, cam: this.camera.position, pedeGesto: e.pedeGesto }); e.dtA = 0; e.pedeGesto = null; }
           if (!this.leve && !this.eco && o.userData.sdf.jato && near && d2 < 2000) this.fxJato(o, dt);
         } else if (tpl?.userData.estilo) { const d2 = this.camera.position.distanceToSquared(o.position), lim = (this.eco ? 0.6 : 1) * (this.max ? 1 : 0.6), near = this.ultra && tpl.userData.ultra && d2 < (e.near ? 1900 : 1500) * lim; e.near = near; for (const c of o.children) if (c.userData.fur) c.visible = near && (!c.userData.juba || d2 < (this.eco ? 500 : 1100) * (this.max ? 1 : 0.6)); /* 1.8.2: Economia encurta a distância do pelo e da juba; 1.8.4b: Equilibrado também */ const wet = (a._wet || 0) > 0.2 && !a.carriedBy;
           const nl = e.mud > 0.66 ? 1 : e.mud > 0.33 ? 2 : e.mud > 0.04 ? 3 : 0;
@@ -397,7 +405,7 @@ export class World {
       } else animateAnimal(o, a, dt, moving);
     }
     this.tickJato(dt);
-    for (const [id, e] of this.maps.animals) if (!seen.has(id)) { this.layers.animals.remove(e.o); freeMerged(e.o); if (e.tpl?.novo) e.o.userData.sdf.mesh.material.dispose(); this.maps.animals.delete(id); }
+    for (const [id, e] of this.maps.animals) if (!seen.has(id)) { this.layers.animals.remove(e.o); freeMerged(e.o); solta(e); this.maps.animals.delete(id); }
     // equipe
     const ss = new Set();
     for (const st of s.staff) {
@@ -406,7 +414,7 @@ export class World {
       if (tpl?.novo) tpl.userData.pessoaU = true; else if (tpl && /:[ul]$/.test(key) && tpl === L.get(key)) { tpl.userData.pessoaU = true; if (!tpl.userData.grade) { tpl.userData.grade = true; gradeMaterial(tpl.children[0].material, SAT.humano); pegada(tpl); } }
       const kind = tpl ? 'sdf' : 'proc';
       let e = this.maps.staff.get(st.id);
-      if (e && e.tpl !== tpl && tpl) { this.layers.staff.remove(e.o); if (e.tool) e.tool.parent?.remove(e.tool); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
+      if (e && e.tpl !== tpl && tpl) { this.layers.staff.remove(e.o); solta(e); if (e.tool) e.tool.parent?.remove(e.tool); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
       if (e && e.kind !== kind) { this.layers.staff.remove(e.o); if (e.veh) this.layers.staff.remove(e.veh); e = null; }
       if (!e) { const R = C.roles[st.role]; const o = tpl?.novo ? copia(tpl, this.leve) : tpl ? sdfInstance(tpl) : buildPerson(this.kit, R?.cor || '#888', st.role === 'seguranca' ? '#111' : st.role === 'tratador' ? '#6b8e23' : null); o.userData.kind = 'staff'; o.userData.id = st.id; this.layers.staff.add(o); e = { o, px: st.x, pz: st.z, kind, t: 0, tpl }; this.maps.staff.set(st.id, e); }
       // 1.7.3: em casa (folga) ou dentro do Centro de cuidados: não aparece
@@ -444,12 +452,13 @@ export class World {
       if (!working && action !== 'descansar') action = null;
       if ((e.tool?.userData.tipo || null) !== tool) {
         if (e.tool) e.tool.parent?.remove(e.tool); e.tool = null;
-        if (tool) { e.tool = buildTool(this.kit, tool); e.tool.userData.tipo = tool; const hand = kind === 'sdf' ? e.o.userData.sdf.bones.maoD : e.o; if (kind !== 'sdf') e.tool.position.set(0.3, 0.95, 0.15); else e.tool.position.set(0, -0.05, 0.02); hand.add(e.tool); }
+        if (tool && tpl?.novo) { e.tool = ferramenta(this.kit, tool); e.tool.userData.tipo = tool; e.o.add(e.tool); } else if (tool) { e.tool = buildTool(this.kit, tool); e.tool.userData.tipo = tool; const hand = kind === 'sdf' ? e.o.userData.sdf.bones.maoD : e.o; if (kind !== 'sdf') e.tool.position.set(0.3, 0.95, 0.15); else e.tool.position.set(0, -0.05, 0.02); hand.add(e.tool); }
       }
-      if (kind === 'sdf' && tpl?.userData.pessoaU) animateUltraHuman(e.o, dt, { moving: moving && !driving, v: e.v, base: 1.5 * (0.8 + 0.1 * (st.attrs?.rapidez ?? 3)) * (this.moveMul || 1), eco: this.eco }, action, this.t);
+      if (tpl?.novo) { const d2 = this.camera.position.distanceToSquared(e.o.position), near = d2 < (this.leve ? 130 : this.max ? 560 : 340) * (this.eco ? 0.6 : 1) * (e.near ? 1.25 : 1); e.near = near; usaPerto(e.o, near); e.dtA = (e.dtA || 0) + dt;
+        if (!driving && this.naTela(e.o, 1.9) && (near || (this._n + st.id) % (d2 > 1600 ? 3 : 2) === 0)) { animaPessoa(e.o, e.dtA, { id: st.id, moving, v: e.v, base: 1.5 * (0.8 + 0.1 * (st.attrs?.rapidez ?? 3)) * (this.moveMul || 1), eco: this.eco, perto: near, ferramenta: e.tool, funcao: st.role, energia: st.energy, humor: st.sat, cam: this.camera.position, pedeGesto: e.pedeGesto }, action); e.dtA = 0; e.pedeGesto = null; } }
+      else if (kind === 'sdf' && tpl?.userData.pessoaU) animateUltraHuman(e.o, dt, { moving: moving && !driving, v: e.v, base: 1.5 * (0.8 + 0.1 * (st.attrs?.rapidez ?? 3)) * (this.moveMul || 1), eco: this.eco }, action, this.t);
       else if (kind === 'sdf') animateSDFHuman(e.o, dt, moving && !driving, action, this.t);
       else { e.o.position.y = sy + (moving ? Math.abs(Math.sin(this.t * 9)) * 0.06 : 0); e.o.userData.body.rotation.x = working ? 0.35 + Math.sin(this.t * 5) * 0.12 : 0; }
-      if (tpl?.novo) { const d2 = this.camera.position.distanceToSquared(e.o.position), near = d2 < (this.leve ? 130 : this.max ? 560 : 340) * (this.eco ? 0.6 : 1) * (e.near ? 1.25 : 1); e.near = near; usaPerto(e.o, near); }
       // efeitos: faíscas, cones, dardo
       this.fxSparks(st.id, action === 'soldar' ? e.o : null, dt);
       this.fxCones(st.id, t?.type === 'repair' && hab ? tileToWorld(hab.gateOut[0], hab.gateOut[1]) : null, hab?.side);
@@ -458,7 +467,7 @@ export class World {
       if (dk) { if (e.lastDart !== dk) e.dart = 0; this.fxDart(st.id, e, s.animals.find(a => a.id === (dk[0] === 's' && dk[1] === 'l' ? t.alvo : t.target)), dt); } else this.fxDart(st.id, null);
       e.lastDart = dk; e.lastPhase = t?.phase;
     }
-    for (const [id, e] of this.maps.staff) if (!ss.has(id)) { this.layers.staff.remove(e.o); if (e.veh) this.layers.staff.remove(e.veh); this.fxSparks(id, null); this.fxCones(id, null); this.fxDart(id, null); this.maps.staff.delete(id); }
+    for (const [id, e] of this.maps.staff) if (!ss.has(id)) { this.layers.staff.remove(e.o); solta(e); if (e.veh) this.layers.staff.remove(e.veh); this.fxSparks(id, null); this.fxCones(id, null); this.fxDart(id, null); this.maps.staff.delete(id); }
     // sujeira nos habitats
     let nd = [0, 0];
     for (const h of s.habitats) for (const d of h.dirt || []) {
@@ -503,6 +512,7 @@ export class World {
       B.count = nb; B.instanceMatrix.needsUpdate = true; }
     this.updateLight(s, dt);
   }
+  naTela(o, r) { const S = this._sp ||= new THREE.Sphere(); S.center.copy(o.position); S.center.y += r * 0.6; S.radius = r * 1.35 + 0.5; return this._fr.intersectsSphere(S); } // 1.8.7f
   // 1.8.7c: adereços de quem visita (fiscal: capacete, colete e prancheta; VIP: óculos, cachecol e estrela; crítico: boina e caderno)
   visitaEsp(s) {
     const v = s.visitors.find(x => x.esp); let G = this._esp;

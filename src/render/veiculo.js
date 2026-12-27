@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { luzCeu } from './ultra.js';
-const cache = new Map(), fosco = (kit, o = {}) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o }); if (kit.ultra) { m.onBeforeCompile = luzCeu; m.customProgramCacheKey = () => 'veicCeu'; } return m; };
-class Pecas {
+const cache = new Map();
+export const fosco = (kit, o = {}) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...o }); if (kit.ultra) { m.onBeforeCompile = luzCeu; m.customProgramCacheKey = () => 'veicCeu'; } return m; };
+export class Pecas {
   constructor() { this.g = []; }
   poe(geo, cor, x, y, z, rot) { const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))).setPosition(x, y, z); geo = geo.index ? geo.toNonIndexed() : geo; geo.applyMatrix4(m); geo.deleteAttribute('uv'); const c = new THREE.Color(cor), n = geo.attributes.position.count, a = new Float32Array(n * 3), p = geo.attributes.position; for (let i = 0; i < n; i++) { const k = 0.8 + 0.2 * Math.min(1, Math.max(0, p.getY(i) / 0.9)); a[i * 3] = c.r * k; a[i * 3 + 1] = c.g * k; a[i * 3 + 2] = c.b * k; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.g.push(geo); return this; }
   caixa(w, h, d, cor, x, y, z, rot, r = 0.04) { return this.poe(r ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d), cor, x, y, z, rot); }

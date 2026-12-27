@@ -13,7 +13,7 @@ const fr = x => x - Math.floor(x);
 const LEGS = ['FE', 'FD', 'TE', 'TD'];
 
 // sequências de apoio (fase de cada pata no ciclo): FE/FD = frente esquerda/direita, TE/TD = trás
-const SEQ = {
+export const SEQ = {
   passo: { FE: 0.25, FD: 0.75, TE: 0, TD: 0.5 }, // andar lateral em 4 tempos
   marcha: { FE: 0.08, FD: 0.58, TE: 0, TD: 0.5 }, // girafa: as duas do mesmo lado quase juntas
   trote: { FE: 0, FD: 0.5, TE: 0.5, TD: 0 }, // diagonais juntas
@@ -23,7 +23,7 @@ const SEQ = {
 };
 // andaduras: seq, duty (fração do ciclo com a pata no chão), amp (giro do ombro/quadril, rad), dobra (joelho na volta),
 // bob (sobe e desce, fração da perna), roll (balanço de lado), nod [vezes por ciclo, amplitude] (cabeça), flex (coluna)
-const G = {
+export const G = {
   passo: { seq: 'passo', duty: 0.64, amp: 0.3, dobra: 0.9, bob: 0.012, roll: 0.014, nod: [2, 0.05], flex: 0 },
   passoPesado: { seq: 'passo', duty: 0.7, amp: 0.24, dobra: 0.55, bob: 0.018, roll: 0.03, nod: [2, 0.035], flex: 0 },
   marcha: { seq: 'marcha', duty: 0.64, amp: 0.26, dobra: 0.8, bob: 0.008, roll: 0.03, nod: [1, 0.09], flex: 0 },
@@ -40,7 +40,7 @@ const G = {
   tartaruga: { seq: 'trote', duty: 0.82, amp: 0.36, dobra: 0.5, bob: 0.01, roll: 0.03, nod: [2, 0.04], flex: 0 },
 };
 // por espécie: andaduras [passo, trote, galope], peso (corpo afunda no apoio), casco (boleto mantém o casco de pé), cabeça baixa ao andar
-const SP = {
+export const SP = {
   zebra: { g: ['passo', 'trote', 'galope'], peso: 0.08, casco: 1 },
   girafa: { g: ['marcha', 'marcha', 'galopeGirafa'], peso: 0.06, casco: 1 },
   leao: { g: ['passo', 'trote', 'galopeFelino'], peso: 0.1, casco: 0.6, baixa: 0.12 },
@@ -51,7 +51,7 @@ const SP = {
   macaco: { g: ['passo', 'salto', 'salto'], peso: 0.06, casco: 0.3 },
   tartaruga: { g: ['tartaruga', 'tartaruga', 'tartaruga'], peso: 0.04, casco: 0.2, jarrete: 0.3 },
 };
-const PADRAO = { g: ['passo', 'trote', 'galope'], peso: 0.08, casco: 0.7 }; // espécie de DLC
+export const PADRAO = { g: ['passo', 'trote', 'galope'], peso: 0.08, casco: 0.7 }; // espécie de DLC
 export const andadurasDe = sp => (SP[sp] || PADRAO).g;
 // velocidade relativa (1 = velocidade normal da espécie) -> 0 passo, 1 trote, 2 galope
 export const escolheAndadura = (rel, atual = 0) => {

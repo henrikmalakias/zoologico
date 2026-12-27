@@ -1,0 +1,19 @@
+// mede o apoio: quanto a pata escorrega e atravessa o chão, por espécie e velocidade (usado pelo v187f.test.js)
+import * as THREE from 'three'; import { readFileSync } from 'node:fs';
+import { gerar } from '../src/render/bichos/index.js'; import { molde, copia, usaPerto } from '../src/render/bichos/modelo.js'; import { animaBicho } from '../src/render/bichos/anima.js'; import { animaPessoa } from '../src/render/bichos/pessoa.js';
+const cache = {}; export const modelo = (id, v) => cache[id + v] ||= (() => { const sd = JSON.parse(readFileSync(new URL(`../src/content/modelos/${id}.json`, import.meta.url))); return { sd, T: molde(gerar(id, v, sd.ultra.ossos, true)) }; })();
+// pontos da sola: vértices presos à última junta mais baixos em repouso
+function sola(o, nome) { const m = o.userData.sdf.mesh, g = m.geometry, k = m.skeleton.bones.findIndex(b => b.name === nome), P = g.attributes.position, S = g.attributes.skinIndex, W = g.attributes.skinWeight, L = []; let mn = 9; for (let i = 0; i < P.count; i++) for (let j = 0; j < 4; j++) if (S.getComponent(i, j) === k && W.getComponent(i, j) > 0.9) { L.push(i); mn = Math.min(mn, P.getY(i)); } return L.filter(i => P.getY(i) < mn + 0.02).slice(0, 40); }
+const usaP = o => (usaPerto(o, true), o);
+export function mede(id, vr, v, base, est = {}, seg = 4) {
+  const { sd, T } = modelo(id, vr), o = usaP(copia(T, true)), pes = id === 'humano' ? ['peE', 'peD'] : sd.tipo === 'ave' ? ['pernaE3', 'pernaD3'] : ['pernaFE3', 'pernaFD3', 'pernaTE3', 'pernaTD3'], S = pes.map(n => sola(o, n)), m = o.userData.sdf.mesh, dt = 1 / 30, a = { id: 5, sp: id, st: 'idle', sex: 'F', ...est }, q = new THREE.Vector3(), ant = pes.map(() => null); let esc = 0, n = 0, fundo = 0, alto = 0, nan = false, z = 0;
+  for (let f = 0; f < seg * 30; f++) { z += v * dt; o.position.z = z; if (id === 'humano') animaPessoa(o, dt, { id: 5, moving: v > 0, v, base, perto: true, energia: 0.9, humor: 0.7, funcao: 'tratador', ferramenta: est.ferramenta, pedeGesto: f === 30 ? est.gesto : null }, est.acao || null); else animaBicho(o, a, dt, { sd, moving: v > 0, v, base, perto: true, lama: est.lama || 0, fase: est.fase || 'adulto', filhote: !!est.fase, doente: 0, pedeGesto: f === 45 ? est.gesto : null });
+    o.updateMatrixWorld(true); m.skeleton.update(); if (f < 45 && !est.tudo) { continue; }
+    pes.forEach((p, k) => { let y0 = 9, id0 = -1, P0 = null; const pts = S[k].map(i => { m.getVertexPosition(i, q); q.applyMatrix4(m.matrixWorld); if (Number.isNaN(q.x + q.y + q.z)) nan = true; if (q.y < y0) { y0 = q.y; } return q.clone(); }); fundo = Math.min(fundo, y0); alto = Math.max(alto, y0); if (ant[k] && y0 < 0.006) { let mm = 9; pts.forEach((c, i) => { if (c.y < y0 + 0.012) mm = Math.min(mm, Math.abs(c.z - ant[k][i].z)); }); if (mm < 9) { esc += mm; n++; if (est.dbg && k === est.dbg - 1) est.log.push([o.userData.sdf.A.fase % 1, y0 * 100, mm / dt / v]); } } ant[k] = pts; }); }
+  return { escorrega: n ? esc / n / dt : 0, relativo: n && v ? esc / n / dt / v : 0, fundo, alto, apoio: n, nan, o };
+}
+if (process.argv[1]?.endsWith('v187f_passo.mjs')) {
+  const B = { leao: 1.6, zebra: 1.5, elefante: 1.1, girafa: 1.3, macaco: 1.4, hipopotamo: 0.9, rinoceronte: 1.1, gorila: 1.1, tartaruga: 0.25, flamingo: 0.8 };
+  for (const [id, b] of Object.entries(B)) for (const [n, k] of [['passo', 0.8], ['trote', 1.1], ['galope', 2.2]]) for (const v of n === 'passo' ? ['F', 'B'] : ['F']) { const r = mede(id, v, b * k, b); console.log(id.padEnd(12), v, n.padEnd(7), 'escorrega', (r.relativo * 100).toFixed(1) + '%', 'fundo', (r.fundo * 100).toFixed(1) + 'cm', 'apoio', r.apoio, r.nan ? 'NaN' : ''); }
+  for (const v of [0.9, 1.6, 3.4]) { const r = mede('humano', 'tratador0', v, 1.65); console.log('humano', v, 'escorrega', (r.relativo * 100).toFixed(1) + '%', 'fundo', (r.fundo * 100).toFixed(1) + 'cm', r.nan ? 'NaN' : ''); }
+}

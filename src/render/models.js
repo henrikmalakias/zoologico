@@ -24,7 +24,7 @@ export class Kit {
     return this.texs.get(key);
   }
   mesh(geo, mat, shadow = true) { const m = new THREE.Mesh(geo, mat); if (this.hi && shadow) { m.castShadow = true; m.receiveShadow = true; } return m; }
-  dispose() { this.veic?.c.dispose(); this.veic?.v.dispose(); this._netMat?.dispose(); for (const m of this.mats.values()) m.dispose(); for (const g of this.geos.values()) g.dispose(); for (const t of this.texs.values()) t.dispose(); }
+  dispose() { this.veic?.c.dispose(); this.ferr?.dispose(); this.veic?.v.dispose(); this._netMat?.dispose(); for (const m of this.mats.values()) m.dispose(); for (const g of this.geos.values()) g.dispose(); for (const t of this.texs.values()) t.dispose(); }
 }
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
