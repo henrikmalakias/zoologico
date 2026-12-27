@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.7e
+# Projeto Zoológico — v1.8.7f
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -186,6 +186,15 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Save: SCHEMA 14 (migração 13 → 14: prédios com 85%, espécies que o zoo já tem ou que estão a caminho ficam liberadas, pontos de boas-vindas pelo tempo de jogo). Contrato de DLC: campos opcionais `libera` na espécie e `desgaste` no prédio.
 - Testes: `tests/v187.test.js` (roda sem o modo de teste); os testes antigos rodam com `ZOO_LIBERA=1` (todas as espécies liberadas). Navegador: `tests/v187_browser.py NOVO VELHO` e capturas `tests/v187_shots.py URL PREFIXO`.
 
+
+## Animais e equipe (1.8.7f)
+- Escolhas do usuário: animações vivas, gestos comuns, gesto da espécie e filhote brincando; diferenças entre indivíduos (tom, padrão, idoso grisalho, marquinhas); estados no corpo (sujo, doente, dormindo, grávida); 4 aparências por função; veículo de captura novo; juba com mechas finas; leão dourado; olhos da equipe um pouco menores; animação melhorada ao máximo. Subgerente continua fora do mapa.
+- `src/render/bichos/forma.js` (`Forma`): campo de distância em blocos + "surface nets" com encaixe na superfície, zonas de célula menor (cabeça) e peças em polígonos (olhos com pálpebra, mechas, orelhas, chifres, chapéus). Tudo vira uma malha só, de perto e de longe, gerada no worker e guardada no aparelho (`GENB` em `library.js`; mudar quando o desenho mudar). `pesos.js` acerta os pesos dos ossos (pé firme, manga separada do tronco).
+- Espécies: `felinos.js`, `ungulados.js`, `pesados.js`, `primatas.js`, `outros.js`; equipe em `gente.js` + `aparencia.js` (4 pessoas por função, pelo nome e id). `index.js` tem as variantes: M, F, J (leão jovem), B (bebê).
+- `pelagem.js`: material Lambert com textura 3D de ruído gerada no jogo (listras, manchas, pelo, pele, poeira, lama, doente, grisalho, molhado, luz da noite). `vivo.js`: sorteio fixo pelo id e estado do corpo.
+- `anima.js`: patas por cinemática inversa (a pata fica parada no apoio), molas na cauda, orelhas e tromba, olhar, sono, gestos (`JEITO`, `DURA`). `pessoa.js`: o mesmo para a equipe, com as mãos presas na ferramenta (`ferramentas.js`). Anima só quem aparece na tela; de longe, 1 a cada 2 ou 3 quadros.
+- Espécie de DLC (fora de `FORMAS`) continua no caminho antigo: JSON → `sdf.js` → `sdfThree.js` + `animUltra.js`.
+- Testes: `tests/v187f.test.js` (usa `tests/v187f_passo.mjs`, que mede o escorregar das patas); navegador: `tests/v187f_browser.py NOVO VELHO`; medição: `tests/v187f_medir.py NOVO VELHO`; capturas: `tests/v187f_estudio.py`, `tests/v187f_galeria.py`; bancada de modelagem: `tests/viewer/bichos.html`.
 
 ## Plantas e cenários (1.8.7e)
 - `src/render/natureza.js`: texturas pintadas no jogo (camadas), material único com vento, montador `Broto` (tronco em tubo, copa = miolo + cartões de folhas) e as plantas/enfeites, 3 formatos cada, malha de perto, de longe e de sombra.

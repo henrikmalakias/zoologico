@@ -1,0 +1,48 @@
+// Testes da 1.8.7f: 10 espécies e equipe desenhadas por código, variantes, triângulos, tamanho igual, patas firmes no chão, gestos, sono,
+// aparências, retratos, contrato de DLC, save 16 e versão. Roda sem navegador.
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { FORMAS, variantes, gerar } from '../src/render/bichos/index.js';
+import { copia, usaPerto, palpebras } from '../src/render/bichos/modelo.js';
+import { varianteDe, individuo, vivo } from '../src/render/bichos/vivo.js';
+import { animaBicho } from '../src/render/bichos/anima.js';
+import { aparencia, mulher, GENTE } from '../src/render/bichos/aparencia.js';
+import { ferramenta } from '../src/render/ferramentas.js';
+import { modelo, mede } from './v187f_passo.mjs';
+import { BASE_PACK } from '../src/content/base.js';
+import { SCHEMA, newGame } from '../src/sim/core.js';
+import { serialize } from '../src/save/save.js';
+import { APP_VERSION, CHANGELOG } from '../src/content/registry.js';
+let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? 'ok - ' : 'FALHOU: ') + m); if (!c) fails++; };
+const rd = p => readFileSync(new URL(p, import.meta.url), 'utf8'), ESP = Object.keys(BASE_PACK.species), FUNC = ['tratador', 'veterinario', 'faxineiro', 'seguranca', 'subgerente'];
+ok(ESP.length === 10 && ESP.every(k => FORMAS[k] && variantes[k].includes('F') && variantes[k].includes('B')), 'as 10 espécies do jogo base têm desenho novo, adulto e filhote');
+ok(FUNC.every(f => [0, 1, 2, 3].every(i => variantes.humano.includes(f + i)) && GENTE[f].length === 4 && new Set(GENTE[f].map(String)).size === 4), 'equipe: 4 aparências diferentes por função');
+const boa = m => [m.position, m.normal, m.color, m.skinWeight].every(a => a.every(Number.isFinite)) && m.index.every(i => i < m.vertices) && m.index.length % 3 === 0 && Array.from({ length: m.vertices }, (_, i) => m.skinWeight[i * 4] + m.skinWeight[i * 4 + 1] + m.skinWeight[i * 4 + 2] + m.skinWeight[i * 4 + 3]).every(x => Math.abs(x - 1) < 0.01) && Math.max(...m.skinIndex) < m.ossos.length;
+const tri = m => m.index.length / 3, LIM = { perto: 33000, longe: 6500, leve: 17500, leveLonge: 4600 };
+// altura e comprimento do desenho antigo (caixa da malha adulta), para o tamanho não mudar
+for (const id of ESP) { const sd = JSON.parse(rd(`../src/content/modelos/${id}.json`)), os = sd.ultra.ossos, t0 = performance.now(), g = Object.fromEntries(variantes[id].map(v => [v, gerar(id, v, os)])), ms = (performance.now() - t0) / variantes[id].length, L = gerar(id, 'F', os, true);
+  ok(Object.values(g).every(q => boa(q.perto) && boa(q.longe)) && boa(L.perto), `${id}: ${variantes[id].join(', ')} com malhas válidas (${ms.toFixed(0)} ms cada)`);
+  const mp = Math.max(...Object.values(g).map(q => tri(q.perto))), ml = Math.max(...Object.values(g).map(q => tri(q.longe))); ok(mp <= LIM.perto && ml <= LIM.longe && tri(L.perto) <= LIM.leve && tri(L.longe) <= LIM.leveLonge, `${id}: ${mp} triângulos de perto, ${ml} de longe; no Leve ${tri(L.perto)} e ${tri(L.longe)}`);
+  const nomes = new Set(g.F.perto.ossos.map(b => b.nome)); ok(os.every(b => nomes.has(b.nome)) && (nomes.has('barriga') || id === 'flamingo') && nomes.has('mandibula') && nomes.has('palpE') && nomes.has('palpD'), `${id}: mesmos ossos de antes, mais barriga, boca e pálpebras`); }
+// movimento
+const BASE = { leao: 1.6, zebra: 1.5, elefante: 1.1, girafa: 1.3, macaco: 1.4, hipopotamo: 0.9, rinoceronte: 1.1, gorila: 1.1, tartaruga: 0.25, flamingo: 0.8 };
+for (const id of ESP) { const b = BASE[id], R = [mede(id, 'F', b * 0.8, b), mede(id, 'B', b * 0.8, b, { fase: 'bebe' }), mede(id, 'F', b * 1.1, b), mede(id, 'F', b * 2.2, b)]; ok(R.every(r => !r.nan && r.fundo > -0.02 && r.apoio > 8) && R.slice(0, 3).every(r => r.relativo < 0.3) && R[3].relativo < 0.35, `${id}: pata firme no chão (escorrega ${R.map(r => (r.relativo * 100).toFixed(0) + '%').join(', ')}; afunda no máximo ${(-Math.min(...R.map(r => r.fundo)) * 100).toFixed(1)} cm)`); }
+for (const v of [0.9, 1.6, 3.4]) { const r = mede('humano', 'tratador0', v, 1.65); ok(!r.nan && r.relativo < 0.12 && r.fundo > -0.03, `equipe a ${v} m/s: pé firme (escorrega ${(r.relativo * 100).toFixed(0)}%)`); }
+const GES = { leao: ['ruge', 'bocejo', 'lambe', 'coca', 'espreguica'], zebra: ['relincha', 'mordisca', 'cava', 'mosca'], girafa: ['balanca', 'lingua'], elefante: ['trombeta', 'poeira'], hipopotamo: ['bocao'], rinoceronte: ['chifre'], gorila: ['peito', 'come'], macaco: ['cocaMao', 'cata'], tartaruga: ['encolhe'], flamingo: ['asas', 'arruma', 'marcha'] };
+for (const id of ESP) { const { sd, T } = modelo(id, 'F'); let bom = true, mexe = 0; for (const g of [...GES[id], 'pulinho', 'rodopia']) { const o = copia(T, true), a = { id: 4, sp: id, st: 'idle', sex: 'F' }; let mx = 0; const an = {}; for (let f = 0; f < 150; f++) { animaBicho(o, a, 1 / 30, { sd, moving: false, v: 0, base: 1, perto: true, fase: 'adulto', pedeGesto: f === 5 ? g : null }); o.updateMatrixWorld(true); for (const [k, b] of Object.entries(o.userData.sdf.bones)) { const q = b.rotation; if (![q.x, q.y, q.z, b.position.y].every(Number.isFinite)) bom = false; const dx = Math.abs(q.x - (an[k] ?? q.x)); mx = Math.max(mx, Math.min(dx, Math.abs(dx - 2 * Math.PI))); an[k] = q.x; } } if (mx > 0.01) mexe++; if (mx > 1.2) { bom = false; console.log('   salto', id, g, mx.toFixed(2)); } }
+  ok(bom && mexe >= GES[id].length, `${id}: gestos ${GES[id].join(', ')} e brincadeiras do filhote, sem salto`); }
+for (const id of ESP) { const { sd, T } = modelo(id, 'F'), alt = st => { const o = copia(T, true); usaPerto(o, true); const a = { id: 3, sp: id, st, sex: 'F' }; let pm = 9; for (let f = 0; f < 240; f++) { animaBicho(o, a, 1 / 30, { sd, moving: false, v: 0, base: 1, perto: true, fase: 'adulto' }); pm = Math.min(pm, o.userData.sdf.A.palp); } o.updateMatrixWorld(true); const m = o.userData.sdf.mesh, q = new THREE.Vector3(); let mn = 9, mx = -9; for (let i = 0; i < m.geometry.attributes.position.count; i += 3) { m.getVertexPosition(i, q); q.applyMatrix4(m.matrixWorld); mn = Math.min(mn, q.y); mx = Math.max(mx, q.y); } return [mn, mx, st === 'idle' ? pm : o.userData.sdf.A.palp]; }, p = alt('idle'), d = alt('sleep');
+  ok(p[0] > -0.05 && p[2] < 0.1 && d[2] > 0.95 && d[0] > -0.2 && d[1] < p[1] * 0.98, `${id}: dormindo fecha os olhos e abaixa (${p[1].toFixed(2)} → ${d[1].toFixed(2)} m), sem afundar (${(d[0] * 100).toFixed(0)} cm)`); }
+// indivíduos e estados
+{ const { T } = modelo('zebra', 'F'), I = [1, 2, 3, 4].map(id => { const o = copia(T, true); individuo(o, { id, sp: 'zebra' }); return o.userData.sdf.E.ind.toArray().join(); }); const o2 = copia(T, true); individuo(o2, { id: 1, sp: 'zebra' }); ok(new Set(I).size === 4 && o2.userData.sdf.E.ind.toArray().join() === I[0], 'cada animal tem tom e listras próprios, sempre os mesmos');
+  const o = copia(T, true), a = { id: 1, sick: true }; for (let i = 0; i < 90; i++) vivo(o, a, { dt: 1 / 30, sujo: 1, idoso: 1, lama: 0.5, molhado: 0 }); const E = o.userData.sdf.E; ok(E.est.x > 0.9 && E.est.y > 0.9 && E.est.z === 1 && E.ext.y === 0.5, 'sujo, doente, idoso e lama chegam ao material aos poucos'); }
+ok(varianteDe('leao', { sex: 'M' }, 'adulto') === 'M' && varianteDe('leao', { sex: 'M' }, 'jovem') === 'J' && varianteDe('leao', { sex: 'M' }, 'bebe') === 'B' && varianteDe('zebra', { sex: 'M' }, 'adulto') === 'F' && varianteDe('gorila', { sex: 'M' }, 'idoso') === 'M', 'variantes: macho, fêmea, jovem e bebê');
+ok(mulher({ name: 'Ana Souza', id: 1 }) && !mulher({ name: 'Bruno Lima', id: 1 }) && [1, 2, 3, 4, 5, 6].every(id => { const p = { name: 'Zoé', id }; return aparencia(p) === aparencia(p) && aparencia(p) >= 0 && aparencia(p) < 4; }), 'aparência da equipe combina com o nome e não muda');
+ok(['vassoura', 'balde', 'baldeAgua', 'martelo', 'macarico', 'dardo', 'maleta'].every(t => { const f = ferramenta({ ultra: false }, t); return f.userData.pega.D && f.children[0].geometry.index?.count !== 0; }), 'as 7 ferramentas têm onde segurar');
+{ const { T } = modelo('leao', 'F'), o = copia(T, true); palpebras(o, 1); ok(o.userData.sdf.olhos.length === 2 && o.userData.sdf.olhos.every(q => Math.abs(q.b.quaternion.w) < 0.99), 'pálpebras fecham'); usaPerto(o, false); const l = o.userData.sdf.mesh.geometry; usaPerto(o, true); ok(l === T.longe && o.userData.sdf.mesh.geometry === T.perto && o.userData.sdf.mesh.parent === o && o.children.length === 1, 'perto e longe na mesma malha: 1 chamada de desenho por animal'); }
+// jogo: mesmos números e mesmos contratos
+const w = rd('../src/render/world.js'), lib = rd('../src/render/library.js'), ret = rd('../src/ui/retratos.js'), ds = rd('../docs/contrato-dlc.md'); ok(/animateUltraAnimal\(/.test(w) && /buildMesh/.test(lib) && /makeTemplate/.test(lib) && /1\.8\.7f/.test(ds), 'espécie de DLC continua pelo JSON (com ou sem "ultra" e "estilo")');
+ok(/aparencia\(p\)/.test(ret) && /tpl\.novo/.test(ret) && /RET = 'r3'/.test(ret), 'retratos e avatares usam os modelos novos'); ok(/cacheLimpa\(chaveVelha\)/.test(lib), 'malhas e fotos antigas saem do aparelho');
+const s = newGame(1e12, { seed: 5 }), sv = JSON.stringify(serialize(s)); ok(SCHEMA === 16 && !/aparencia|variante|"ind"|"est"/.test(sv), 'save continua no 16, sem nada do desenho');
+const pk = JSON.parse(rd('../package.json')); ok(APP_VERSION === '1.8.7f' && CHANGELOG[0].versao === '1.8.7f' && CHANGELOG[0].itens.length >= 5 && JSON.parse(rd('../public/version.json')).versao === '1.8.7f' && rd('../public/sw.js').includes('zoo-1.8.7f') && pk.version === '1.8.7f' && pk.scripts.test.includes('v187f.test.js'), 'versão 1.8.7f em todos os lugares');
+console.log(`\n${n - fails}/${n} verificações`); process.exit(fails ? 1 : 0);

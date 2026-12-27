@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.7e';
+export const APP_VERSION = '1.8.7f';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,19 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.7f', data: '26/12/2026', titulo: 'Versão 1.8.7f: animais e equipe novos', itens: [
+    'Os 10 animais foram redesenhados do zero: corpo, cara, olhos, pelo, pele, juba, penas e casco. Machos, fêmeas e filhotes são diferentes entre si',
+    'Cada animal é único: tom do pelo, listras e manchas próprias, pintinhas e orelha com cortezinho. O idoso fica grisalho',
+    'Animação nova: as patas pisam firme no chão, o corpo balança com o peso, a cauda, as orelhas e a tromba têm movimento próprio, e eles olham em volta (às vezes para você)',
+    'Gestos: bocejar, se coçar, se lamber, se sacudir e um gesto de cada espécie. O gorila bate no peito, o hipopótamo abre o bocão, o elefante levanta a tromba, o flamingo abre as asas e a tartaruga se esconde no casco',
+    'Filhotes têm cabeça e olhos grandes e brincam: pulam, dão cabeçadas e correm atrás do rabo',
+    'O corpo mostra como o animal está: sujo de poeira, com barro, molhado, abatido quando doente, barriguda quando grávida e de olhos fechados dormindo',
+    'Equipe nova: 4 aparências por função, uniforme que se reconhece de longe (chapéu de palha, touca com cruz, macacão com botas amarelas, faixas refletivas) e o mesmo rosto na ficha',
+    'A equipe trabalha de verdade: varre com as duas mãos, mira com a luneta, ajoelha para tratar. Parada, olha o relógio, acena, alonga e fala no rádio',
+    'Veículo de captura novo, no estilo safári, e retratos novos nas fichas',
+    'À noite ficou mais fácil enxergar os animais e a equipe',
+    'Nada mudou no jogo: comportamentos, preços, salários, velocidades e o seu save continuam iguais',
+  ] },
   { versao: '1.8.7e', data: '26/12/2026', titulo: 'Versão 1.8.7e: plantas e cenários novos', itens: [
     'Plantas de verdade: acácia guarda-chuva, baobá barrigudo, árvore tropical com frutas, árvore com cipós, samambaia, capim com espigas e arbustos floridos. Cada uma tem 3 formatos, para não parecerem cópias',
     'Recintos novos: muro de pedra com mirantes de telhado de palha e luneta, cerca de ferro com pontas douradas, viveiro com cúpula de tela, ilha com pedras e ponte de corda, tocas de pedra e de troncos, portões com telhadinho',
