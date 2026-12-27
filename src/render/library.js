@@ -47,6 +47,7 @@ export class ModelLibrary {
     this.pending.delete(key); this.onReady?.(key);
   }
   get loading() { return this.pending.size; }
+  get specs() { return SPECS; } // 1.8.7f: para testes de DLC (JSON do modelo)
 }
 
 // ---------- animação dos modelos realistas ----------
