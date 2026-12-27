@@ -70,7 +70,8 @@ ok(/\.eco \.pfig \.bal\{animation:none\}/.test(css) && /\.eco \.tm i\{transition
 ok(/aoFicarPronto/.test(ui) && /_prewarm/.test(ui), 'painel se atualiza quando a foto fica pronta; espécies do parque são fotografadas aos poucos');
 
 // 6) avatar: rosto e cores do mesmo modelo 3D, uniforme da função, nível e humor
-ok(/\(p\.id \* 7 \+ 3\) % 2/.test(ret) && /pessoaU = \(st\) => \{[^}]*\(st\.id \* 7 \+ 3\) % 2/.test(rd('../src/render/world.js')), 'avatar usa a mesma variante (pele e cabelo) do funcionário no mapa');
+ok(/aparencia\(p\)/.test(ret) && /aparencia\(st\)/.test(rd('../src/render/world.js')), // 1.8.7f: 4 aparências, a mesma função nos dois
+  'avatar usa a mesma variante (pele e cabelo) do funcionário no mapa');
 ok(/NIVEL_COR/.test(ret) && /humorDe/.test(ret) && /semHumor/.test(ret), 'avatar com selo do nível e anel de humor (currículo sem humor)');
 ok(Object.keys(COR_FUNCAO).every(k => ['tratador', 'veterinario', 'faxineiro', 'seguranca', 'subgerente'].includes(k)) && Object.keys(COR).length >= 8, 'cor por função e por assunto');
 

@@ -5,7 +5,7 @@ import { cacheGet, cacheSet, cacheLimpa } from '../save/save.js';
 import { poseDe } from './models.js';
 import { FORMAS, variantes, gerar } from './bichos/index.js'; // 1.8.7f: modelos novos
 import { molde } from './bichos/modelo.js';
-export const GENB = 'b1'; // 1.8.7f: malhas novas (perto + longe); muda quando o desenho mudar
+export const GENB = 'b2'; // 1.8.7f: malhas novas (perto + longe); muda quando o desenho mudar
 export const novoModelo = (id, v) => !!FORMAS[id] && (variantes[id] || []).includes(v);
 const SPECS = import.meta.glob('../content/modelos/*.json', { eager: true, import: 'default' });
 export const GEN = 'g4'; // 1.8.2: malha própria do Ultra (chave especie:variante:u)

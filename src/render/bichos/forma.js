@@ -142,7 +142,7 @@ export class Forma {
     const br = norm(add(add(dir, mul(up, 0.55)), [lado * 0.25 + 0.12, 0, 0])), b2 = norm(add(add(dir, mul(up, -0.45)), [lado * 0.2 - 0.2, 0, 0]));
     for (const [q, k, f] of [[br, 0.3, 0.77], [b2, 0.13, 0.93]]) this.bola(osso, add(p, mul(q, r * f)), r * k, { cor: '#ffffff', brilho: 0.4, n: 7 });
     if (o.semPalpebra) return; const nome = 'palp' + (lado < 0 ? 'E' : 'D'), R = r * (o.palpR || 1.12), aberto = o.aberto ?? 1.35; this.osso(nome, osso, p); this.olhos.push({ osso: nome, eixo: l, fecha: aberto });
-    this.grade(nome, 6, 10, (u, v) => { const el = mix(-0.8, 1.35, u) + aberto, az = mix(-2.1, 2.1, v), k = 1 - 0.05 * passo(0.12, 0, u); return add(p, mul(add(add(mul(dir, Math.cos(az) * Math.cos(el)), mul(l, Math.sin(az))), mul(up, Math.cos(az) * Math.sin(el))), R * k)); }, { centro: p, cor: C.palpebra, det: 0.5, ...(o.palpX || {}) });
+    this.grade(nome, 6, 10, (u, v) => { const el = mix(-0.8, 1.35, u) + aberto, az = mix(-1.72, 1.72, v), k = 1 - 0.05 * passo(0.12, 0, u); return add(p, mul(add(add(mul(dir, Math.cos(az) * Math.cos(el)), mul(l, Math.sin(az))), mul(up, Math.cos(az) * Math.sin(el))), R * k)); }, { centro: p, cor: C.palpebra, det: 0.5, ...(o.palpX || {}) });
   }
   // escala por osso assada nos vértices e nas juntas: E = { cabeca: 1.3, pernaFE1: [1.2, 1, 1.2] ... } em volta da junta; os filhos acompanham
   _escalas(E) {
