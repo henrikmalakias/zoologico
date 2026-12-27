@@ -23,17 +23,18 @@ export function ruido3D() { if (tex) return tex; tex = new THREE.Data3DTexture(d
 export const novoEstado = () => ({ ind: new THREE.Vector4(0, 0, 0, 0), est: new THREE.Vector4(0, 0, 0, 0), ext: new THREE.Vector4(0, 0, 0, 0), pinta: new THREE.Vector4(0, 0, 0, 0) });
 
 // J = jeito da espécie: { padrao: 0 liso | 1 listras | 2 manchas | 3 pintas, corA, corB, larg, ond, cel, linha, fio (tamanho do pelo; 0 = pele), forca, pernaY, humano }
+export const NOITE = { value: 0 }; // luz de lua só nos animais e na equipe: de noite dá para reconhecer cada um, de cima e de perto
 export function material(J = {}, leve = false, E = novoEstado()) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true }), D = m.defines = { PADRAO: J.padrao || 0 }; if (leve) D.LEVE = ''; if (J.humano) D.HUMANO = ''; if (!J.fio) D.PELE = '';
   const c3 = h => { const c = new THREE.Color(h || '#000'); return new THREE.Vector3(c.r, c.g, c.b); };
   m.userData.E = E;
   m.onBeforeCompile = s => {
     if (!leve) luzCeu(s);
-    Object.assign(s.uniforms, { tR: { value: ruido3D() }, uInd: { value: E.ind }, uEst: { value: E.est }, uExt: { value: E.ext }, uPinta: { value: E.pinta }, uCorA: { value: c3(J.corA) }, uCorB: { value: c3(J.corB || '#7a6148') }, uPad: { value: new THREE.Vector4(J.larg ?? 0.5, J.ond ?? 0.3, J.cel ?? 0.2, J.linha ?? 0.1) }, uFio: { value: new THREE.Vector4(J.fio || J.ruga || 1.6, J.forca ?? 0.3, J.pernaY ?? 0.4, J.alt ?? 1) } });
+    Object.assign(s.uniforms, { uNoite: NOITE, tR: { value: ruido3D() }, uInd: { value: E.ind }, uEst: { value: E.est }, uExt: { value: E.ext }, uPinta: { value: E.pinta }, uCorA: { value: c3(J.corA) }, uCorB: { value: c3(J.corB || '#7a6148') }, uPad: { value: new THREE.Vector4(J.larg ?? 0.5, J.ond ?? 0.3, J.cel ?? 0.2, J.linha ?? 0.1) }, uFio: { value: new THREE.Vector4(J.fio || J.ruga || 1.6, J.forca ?? 0.3, J.pernaY ?? 0.4, J.alt ?? 1) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bx; attribute vec4 by; varying vec4 vBx; varying vec4 vBy; varying vec3 vOP; varying vec3 vFl; uniform vec4 uExt; uniform vec4 uFio;')
       .replace('#include <begin_vertex>', `vec3 transformed = position; transformed.y -= by.y * uExt.x; vBx = bx; vBy = by; vOP = position; vFl = normalize(mix(vec3(0.0, -1.0, -0.12), vec3(0.0, -0.4, -1.0), smoothstep(uFio.z * 0.7, uFio.z * 1.25, position.y)));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        precision highp sampler3D; uniform sampler3D tR; uniform vec4 uInd, uEst, uExt, uPinta, uPad, uFio; uniform vec3 uCorA, uCorB; varying vec4 vBx; varying vec4 vBy; varying vec3 vOP; varying vec3 vFl; float hP; float brP;`)
+        precision highp sampler3D; uniform sampler3D tR; uniform float uNoite; uniform vec4 uInd, uEst, uExt, uPinta, uPad, uFio; uniform vec3 uCorA, uCorB; varying vec4 vBx; varying vec4 vBy; varying vec3 vOP; varying vec3 vFl; float hP; float brP;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 qP = vOP + uInd.x * vec3(1.7, 2.3, 3.1); vec4 nA = texture(tR, qP * 0.62); float detP = vBx.z, dvP = length(vViewPosition); hP = 0.0; brP = vBy.w;
         #if PADRAO == 1
@@ -73,6 +74,7 @@ export function material(J = {}, leve = false, E = novoEstado()) {
           if (hP != 0.0) { vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt = dot(sX, r1) * faceDirection; vec3 gr = sign(dt) * (dFdx(hP) * r1 + dFdy(hP) * r2); normal = normalize(abs(dt) * normal - gr * ${J.fio ? '0.0045' : '0.009'}); }
         #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uNoite > 0.0) { float bN = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += uNoite * (diffuseColor.rgb * (0.115 + 0.08 * normal.y) + vec3(0.3, 0.4, 0.6) * (diffuseColor.rgb + 0.1) * bN * bN * 0.55 + vec3(0.003, 0.004, 0.007)); }
         #if NUM_DIR_LIGHTS > 0
           if (brP > 0.02) { vec3 hV = normalize(normalize(vViewPosition) + directionalLights[0].direction); totalEmissiveRadiance += directionalLights[0].color * (pow(max(dot(normal, hV), 0.0), 60.0) * 0.5 * brP); }
         #endif`);

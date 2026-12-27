@@ -17,6 +17,7 @@ import { varianteDe, individuo, vivo } from './bichos/vivo.js';
 import { animaBicho } from './bichos/anima.js';
 import { animaPessoa } from './bichos/pessoa.js';
 import { ferramenta } from './ferramentas.js';
+import { NOITE } from './bichos/pelagem.js';
 import { aparencia } from './bichos/aparencia.js';
 import { novoModelo } from './library.js';
 import { estilo } from './sdf.js';
@@ -590,6 +591,7 @@ export class World {
     if (d.y > -0.05) return { x: c.x + d.x * 40, z: c.z + d.z * 40 }; const t = -c.y / d.y; return { x: c.x + d.x * t, z: c.z + d.z * t };
   }
   updateLight(s, dt = 0) {
+    { const h = (s.clock.min % 1440) / 60, n = Math.max(Math.min(1, Math.max(0, (h - 18.4) / 1.4)), Math.min(1, Math.max(0, (6.3 - h) / 1.2))); NOITE.value = n * (this.ultra ? 1.5 : 0.55); } // 1.8.7f
     if (this.ultra) {
       const f = this.focus(), h = (s.clock.min % 1440) / 60;
       if (this.usky) {

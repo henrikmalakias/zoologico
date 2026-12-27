@@ -1,7 +1,7 @@
 // Biblioteca de modelos realistas: gera em segundo plano (Web Worker) e guarda em cache no aparelho.
 import { buildMesh } from './sdf.js';
 import { makeTemplate } from './sdfThree.js';
-import { cacheGet, cacheSet } from '../save/save.js';
+import { cacheGet, cacheSet, cacheLimpa } from '../save/save.js';
 import { poseDe } from './models.js';
 import { FORMAS, variantes, gerar } from './bichos/index.js'; // 1.8.7f: modelos novos
 import { molde } from './bichos/modelo.js';
@@ -10,6 +10,8 @@ export const novoModelo = (id, v) => !!FORMAS[id] && (variantes[id] || []).inclu
 const SPECS = import.meta.glob('../content/modelos/*.json', { eager: true, import: 'default' });
 export const GEN = 'g4'; // 1.8.2: malha própria do Ultra (chave especie:variante:u)
 export const GENU = 'u6'; // 1.8.4b: gráfico único (cabeça, olhos e pernas no estilo novo); chave :u = Equilibrado/Máximo, :l = Leve (célula maior)
+// chave guardada no aparelho que nenhuma tela usa mais: malha antiga das 10 espécies e da equipe, e retratos de antes da 1.8.7f
+export const chaveVelha = k => { const [id, v] = k.split(':'); if (id === 'retrato') return /:r[12]$/.test(k); return !!FORMAS[id] && !k.endsWith(':' + GENB) && (id !== 'humano' || /^(tratador|veterinario|faxineiro|seguranca|subgerente)/.test(v || '')); };
 export const LOD_LEVE = 1.6;
 export const spec = id => SPECS[`../content/modelos/${id}.json`];
 export class ModelLibrary {
@@ -17,6 +19,7 @@ export class ModelLibrary {
     this.onReady = onReady; this.tpl = new Map(); this.pending = new Set(); this.queue = []; this.busy = false;
     try { this.worker = new Worker(new URL('./modelWorker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = e => this.done(e.data); this.worker.onerror = () => { this.worker = null; this.busy = false; this.next(); }; }
     catch (e) { this.worker = null; }
+    if (typeof indexedDB !== 'undefined') setTimeout(() => cacheLimpa(chaveVelha).catch(() => {}), 25000); // 1.8.7f
   }
   get(key) { return this.tpl.get(key) || null; }
   request(key) {
