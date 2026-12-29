@@ -7,7 +7,7 @@ LW, LH = map(int, (sys.argv[6] if len(sys.argv) > 6 else '560x420').split('x'))
 OUT = os.environ.get('OUT', '/home/claude/shots/')
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 FUNC = ['tratador', 'veterinario', 'faxineiro', 'seguranca', 'subgerente']
-H = dict(leao=1.15, zebra=1.45, elefante=2.7, girafa=4.3, macaco=0.85, hipopotamo=1.4, rinoceronte=1.6, gorila=1.35, tartaruga=0.7, flamingo=1.6)
+H = dict(leao=1.15, zebra=1.45, elefante=2.7, girafa=4.3, macaco=0.85, hipopotamo=1.4, rinoceronte=1.6, gorila=1.35, tartaruga=0.7, flamingo=1.6, tigre=1.25, panda=1.15, panda_vermelho=0.72, capivara=0.85, suricato=0.62)
 SETUP = """([Q, itens, func]) => { const g = window.__game, s = g.state, A = window.__api, M = 72; g._frame = g.frame; g.frame = () => {}; s.settings.tutorial.feito = true; try { g.ui.tut.hide(); } catch (e) {}
   s.settings.autoQualidade = false; s.settings.economia = false; g.applyEco(); s.money = 5e8; s.areaLevel = 2; s.obraGratis = true; if (s.impr) s.impr.prox = 1e9; g.save = async () => {}; s.clock.speed = 0;
   for (const k of ['objects', 'furniture', 'furn', 'animals', 'habitats', 'tocas', 'visitors']) if (s[k]) s[k] = [];

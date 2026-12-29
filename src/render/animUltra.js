@@ -50,6 +50,12 @@ export const SP = {
   gorila: { g: ['nos', 'nosRapido', 'nosRapido'], peso: 0.1, casco: 0.3, jarrete: 0.5, boleto: 0.6 },
   macaco: { g: ['passo', 'salto', 'salto'], peso: 0.06, casco: 0.3 },
   tartaruga: { g: ['tartaruga', 'tartaruga', 'tartaruga'], peso: 0.04, casco: 0.2, jarrete: 0.3 },
+  // 1.8.7g
+  tigre: { g: ['passo', 'trote', 'galopeFelino'], peso: 0.1, casco: 0.6, baixa: 0.14 },
+  panda: { g: ['passoPesado', 'trotePesado', 'galopePesado'], peso: 0.1, casco: 0.3, jarrete: 0.5, boleto: 0.45 },
+  panda_vermelho: { g: ['passo', 'salto', 'salto'], peso: 0.06, casco: 0.3 },
+  capivara: { g: ['passo', 'trote', 'galopePesado'], peso: 0.08, casco: 0.4, jarrete: 0.6, boleto: 0.6 },
+  suricato: { g: ['passo', 'salto', 'salto'], peso: 0.06, casco: 0.3 },
 };
 export const PADRAO = { g: ['passo', 'trote', 'galope'], peso: 0.08, casco: 0.7 }; // espécie de DLC
 export const andadurasDe = sp => (SP[sp] || PADRAO).g;

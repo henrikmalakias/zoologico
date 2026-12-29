@@ -17,9 +17,10 @@ export function molde(par) { // par = { perto, longe, jeito }
   return { novo: true, raio: perto.boundingSphere.radius + perto.boundingSphere.center.length() * 0.5, tam: Math.max(0.5, Math.min(3, (b.max.y - b.min.y) / 1.3)), perto, longe, ossos: par.perto.ossos, olhos: par.perto.olhos, solas: solas(par.perto), jeito: par.jeito || {}, meta: par.meta || {}, userData: { estilo: true, novo: true, pegada: [b.max.x - b.min.x, b.max.z - b.min.z, (b.max.z + b.min.z) / 2] },
     dispose() { perto.dispose(); if (longe !== perto) longe.dispose(); } };
 }
+export const ESCONDE = ['lequeE', 'lequeD', 'bambu', 'passaro']; // peças que só aparecem num gesto
 export function copia(T, leve) {
   const bones = [], B = {}; for (const o of T.ossos) { const b = new THREE.Bone(); b.name = o.nome; B[o.nome] = b; bones.push(b); const p = o.pai ? T.ossos.find(x => x.nome === o.pai).pos : [0, 0, 0]; b.position.set(o.pos[0] - p[0], o.pos[1] - p[1], o.pos[2] - p[2]); b.userData.rest = b.position.clone(); if (o.pai) B[o.pai].add(b); }
-  const E = novoEstado(), mat = material(T.jeito, leve, E), mesh = new THREE.SkinnedMesh(T.longe, mat); mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); for (const k of ['lequeE', 'lequeD']) B[k]?.scale.setScalar(0.001); /* asa aberta fica escondida */ mesh.castShadow = mesh.receiveShadow = true;
+  const E = novoEstado(), mat = material(T.jeito, leve, E), mesh = new THREE.SkinnedMesh(T.longe, mat); mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); for (const k of ESCONDE) B[k]?.scale.setScalar(0.001); /* asa aberta, bambu e passarinho ficam escondidos */ mesh.castShadow = mesh.receiveShadow = true;
   mesh.boundingSphere = T.perto.boundingSphere.clone(); mesh.boundingSphere.radius *= 1.4; mesh.frustumCulled = true;
   const o = new THREE.Group(); o.add(mesh); o.userData.sdf = { mesh, bones: B, phase: Math.random() * 6, E, olhos: T.olhos.map(q => ({ b: B[q.osso], eixo: new THREE.Vector3(...q.eixo), fecha: q.fecha })), T }; return o;
 }

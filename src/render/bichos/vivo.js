@@ -2,7 +2,7 @@
 // Só aparência: lê o estado do animal e não muda nada na simulação. Tudo sai do id (o mesmo animal é sempre igual).
 import { sorte } from './anima.js';
 // variante da malha: bebê, jovem com juba curta, macho ou fêmea
-const DIM = { leao: 1, gorila: 1, elefante: 1, girafa: 1, rinoceronte: 1, hipopotamo: 1 };
+const DIM = { leao: 1, gorila: 1, elefante: 1, girafa: 1, rinoceronte: 1, hipopotamo: 1, tigre: 1, panda: 1, panda_vermelho: 1, capivara: 1, suricato: 1 };
 export function varianteDe(sp, a, fase) { if (fase === 'bebe') return 'B'; if (fase === 'jovem') return sp === 'leao' && a.sex === 'M' ? 'J' : 'F'; return DIM[sp] && a.sex === 'M' ? 'M' : 'F'; }
 const FOCINHO = { leao: [0.035, 1.12, 1.26, 0.016], girafa: [0.05, 3.42, 1.98, 0.035], elefante: [0.12, 1.75, 1.75, 0.05], hipopotamo: [0.12, 1.02, 1.78, 0.045], rinoceronte: [0.08, 0.98, 1.6, 0.04], gorila: [0.05, 1.07, 0.62, 0.02], macaco: [0.02, 0.56, 0.39, 0.008], tartaruga: [0.03, 0.52, 0.82, 0.012], flamingo: [0.02, 1.76, 0.32, 0.007] };
 export function individuo(o, a) { // uma vez por animal
