@@ -42,6 +42,8 @@ const meter = (v, invert) => { const x = invert ? 1 - v : v; return h('div', { c
 // 1.8.5: ícones desenhados no lugar dos emojis dentro dos painéis
 const ICON_AL = { doenca: 'saude', fome: 'comida', cerca: 'cercaC', brecha: 'cercaC', portao: 'porta', fuga: 'warn', ferido: 'saude', inquieto: 'warn' };
 const ret = (s, sp, sex, size, cls) => RET.elemento(s, sp, sex, size, cls);
+// "Tartaruga-gigante" vira "Tartaruga"; os dois pandas ficam com o nome inteiro
+const nomeCurto = (C, S) => { const n = S.nome.split('-')[0]; return Object.values(C.species).some(x => x !== S && x.nome.split('-')[0] === n) ? S.nome : n; };
 const mini = (s, sp, size = 26) => RET.elemento(s, sp, 'F', size, 'sm');
 const av = (p, size, o) => RET.avatarEl(p, size, o);
 const FAC_IC = { entrada: 'ingresso', lanchonete: 'lanche', banheiro: 'limpeza', banheiro_familiar: 'limpeza', loja: 'loja', playground: 'brilho', banco: 'banco', mesas: 'banco', placa: 'livro', centro: 'casa', estacionamento: 'carro', clinica: 'clinica' };
@@ -61,7 +63,7 @@ function humorAnimal(a, g) {
   return { ic: w >= 0.5 ? 'bemestar' : 'estresse', txt: pr.length ? `${base}, mas ${pr.slice(0, 2).join(' e ')}.` : base + (w >= 0.75 ? '!' : '.') };
 }
 const ST_NOME = { idle: 'Parado', walk: 'Andando', eat_go: 'Indo comer', eat: 'Comendo', drink_go: 'Indo beber', drink: 'Bebendo', sleep: 'Dormindo', roam: 'Solto pelo parque', sedado: 'Sedado', bath_go: 'Indo se banhar', bath: 'Tomando banho', filtrar_go: 'Indo para a água rasa', filtrar: 'Filtrando comida na água', tree_go: 'Indo para uma árvore', climb_up: 'Subindo na árvore', tree: 'Na árvore', tree_move: 'Andando nos galhos', salto: 'Pulando de galho em galho', tree_sleep: 'Dormindo na árvore', climb_down: 'Descendo da árvore', fugindo: 'Fugindo!', empurrar: 'Forçando a cerca!', pulando: 'Pulando a cerca!',
-  pastar_go: 'Procurando pasto', pastar: 'Pastando', descanso: 'Descansando deitado', descanso_pe: 'Descansando em pé', umaperna: 'Descansando numa perna só', poeira: 'Banho de poeira', sono_go: 'Indo dormir na água', toca_go: 'Indo para a toca', toca_in: 'Entrando na toca', in_toca: 'Na toca', toca_out: 'Saindo da toca', ameaca: 'Encarando um funcionário!', investida: 'Avançando!', medo: 'Afastando-se da equipe' };
+  vigia: 'De sentinela', pastar_go: 'Procurando pasto', pastar: 'Pastando', descanso: 'Descansando deitado', descanso_pe: 'Descansando em pé', umaperna: 'Descansando numa perna só', poeira: 'Banho de poeira', sono_go: 'Indo dormir na água', toca_go: 'Indo para a toca', toca_in: 'Entrando na toca', in_toca: 'Na toca', toca_out: 'Saindo da toca', ameaca: 'Encarando um funcionário!', investida: 'Avançando!', medo: 'Afastando-se da equipe' };
 const TOOL_NOME = { caminho: 'caminho', terreno: 'terreno', planta: 'plantas', relevo: 'relevo' };
 const STATUS_COR = { 'Pouco preocupante': '#2e8b57', 'Quase ameaçada': '#7cb342', 'Quase ameaçado': '#7cb342', 'Vulnerável': '#f2c230', 'Em perigo': '#f29c30', 'Criticamente em perigo': '#e53935' };
 const ATTR_NOME = { habilidade: 'Habilidade', rapidez: 'Rapidez', dedicacao: 'Dedicação', decisao: 'Decisão', economia: 'Economia' };
@@ -268,7 +270,7 @@ export class UI {
       if (mode === 'rapido') {
         const sps = Object.entries(C.species).filter(([, a]) => !a.inativo && C.biomes[a.bioma]);
         if (!C.species[o.qsp]) o.qsp = sps[0]?.[0];
-        body = [modes, h('div', { class: 'items row1' }, ...sps.map(([k, a]) => { const N = necessidade(s, k), lk = !PG.liberada(s, k); return item(o.qsp === k, a.nome.split('-')[0], lk ? (PG.prontaParaLiberar(s, k) ? 'pronto para liberar!' : 'trancado') : `${N.min} ${N.min === 1 ? 'animal' : 'animais'}${a.tracos?.perigoso ? ' · perigoso' : ''}`, () => { o.qsp = k; this.quick = null; this.hideConfirm(); this.g.world.hidePreview(); this.renderDrawer(); }, this.retLock(k, 34)); }))];
+        body = [modes, h('div', { class: 'items row1' }, ...sps.map(([k, a]) => { const N = necessidade(s, k), lk = !PG.liberada(s, k); return item(o.qsp === k, nomeCurto(C, a), lk ? (PG.prontaParaLiberar(s, k) ? 'pronto para liberar!' : 'trancado') : `${N.min} ${N.min === 1 ? 'animal' : 'animais'}${a.tracos?.perigoso ? ' · perigoso' : ''}`, () => { o.qsp = k; this.quick = null; this.hideConfirm(); this.g.world.hidePreview(); this.renderDrawer(); }, this.retLock(k, 34)); }))];
         if (!PG.liberada(s, o.qsp)) body.push(this.lockBox(o.qsp));
         hint = !PG.liberada(s, o.qsp) ? `${C.species[o.qsp].nome} ainda está trancado. Libere em Metas > Espécies e depois toque no mapa para construir.` : `Escolha o animal e toque no mapa. O jogo monta o recinto inteiro (cerca, plantas, toca${C.species[o.qsp]?.agua ? ', lago' : ''} e caminho em volta), já com os animais e espaço para mais.`;
       } else {
@@ -1006,7 +1008,7 @@ export class UI {
           bt(ok ? 'cadeado' : 'relogio', ok ? (req.lic ? `Liberar · ${money(req.lic)}` : 'Liberar') : 'Ainda não dá', () => { const r = PG.liberar(s, k); this.toast(r.msg, r.ok ? 'conquista' : 'ruim'); if (r.ok) { sound.cash(); } this.renderModal(); }, 'sm' + (ok ? '' : ' sec'), !ok, { style: 'margin-top:6px;width:100%' })); };
       body = [pts, dica('lampada', 'Como liberar', h('div', { class: 'muted' }, 'Espécies novas abrem com estrelas de reputação, pontos de conservação (animais ameaçados bem cuidados e placas educativas), pontos de pesquisa (veterinários e a clínica) e uma licença paga. Pesquisa e licença são gastas; estrelas e conservação só precisam ser alcançadas.')),
         tranc.length ? secao('cadeado', `Trancadas (${tranc.length})`) : vazio('animais', 'Todas liberadas!', 'O seu zoo já pode ter todas as espécies.'), ...tranc.map(cardT),
-        secao('ok', `Liberadas (${lib.length})`), h('div', { class: 'libgrid' }, ...lib.map(([k, S]) => h('div', { class: 'libsp' }, mini(s, k, 44), h('small', {}, S.nome.split('-')[0]))))];
+        secao('ok', `Liberadas (${lib.length})`), h('div', { class: 'libgrid' }, ...lib.map(([k, S]) => h('div', { class: 'libsp' }, mini(s, k, 44), h('small', {}, nomeCurto(C, S)))))];
     } else {
       const cardP = ([k, J]) => { const feito = !!P.proj[k], ok = !feito && P.pesq >= J.pesq;
         return fig('proj' + (feito ? ' feito' : ''), h('div', { class: 'top' }, h('span', { style: 'display:flex;gap:8px;align-items:center;min-width:0' }, icon(J.ic, 30), h('span', {}, h('b', {}, J.nome), h('div', { class: 'muted' }, J.desc))),
@@ -1097,7 +1099,7 @@ export class UI {
         h('span', { style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:6px' }, ...['baixo', 'alto', 'ultra'].map(q => h('button', { class: 'btn sm ' + (s.settings.quality === q ? '' : 'sec'), onclick: () => { g.setQuality(q); this.renderModal(); } }, PERFIS[q]))))),
       tg('autoQualidade', 'reciclar', 'Ajuste automático', 'Se o jogo ficar lento, fica mais leve sozinho.', 'Reduz a resolução e depois passa para um perfil mais leve (Máximo → Equilibrado → Leve).'),
       tg('subSoFechado', 'escudo', 'Subgerente só com o jogo fechado', 'Com o jogo aberto, os alertas são seus.', 'Ligado: o subgerente só age enquanto o app está fechado ou o celular bloqueado (e ao avançar o relógio). Desligado: ele age também com o jogo aberto.'),
-      tg('selvagem', 'pata', 'Modo selvagem', 'Animais perigosos podem atacar quem entra sem cuidado.', 'Leão, hipopótamo, rinoceronte, elefante e gorila podem atacar quem entra no recinto sem recolhê-los antes nas tocas ou sedá-los. O funcionário fica ferido e 1 dia afastado; ninguém morre. No Modo Tranquilo o animal só ameaça e o serviço atrasa. Desligado: nenhum ataque e os serviços não precisam recolher ninguém. No AO VIVO você é um observador: os animais nunca atacam você.'),
+      tg('selvagem', 'pata', 'Modo selvagem', 'Animais perigosos podem atacar quem entra sem cuidado.', 'Leão, tigre, hipopótamo, rinoceronte, elefante e gorila podem atacar quem entra no recinto sem recolhê-los antes nas tocas ou sedá-los. O funcionário fica ferido e 1 dia afastado; ninguém morre. No Modo Tranquilo o animal só ameaça e o serviço atrasa. Desligado: nenhum ataque e os serviços não precisam recolher ninguém. No AO VIVO você é um observador: os animais nunca atacam você.'),
       tg('pausaAlerta', 'pause', 'Parar o tempo ao responder o rádio', 'O jogo só para com a mensagem aberta.', 'Os alertas chegam pelo rádio e o jogo continua andando. Ao abrir uma mensagem o tempo para, e volta sozinho quando você responde ou fecha. Desligado: o tempo nunca para. No AO VIVO nunca para.'),
       tg('economia', 'folha', 'Economia de calor e bateria', 'O celular esquenta menos.', 'Usa uma resolução um pouco menor e para as animações de enfeite (vento nas plantas, borboletas, vaga-lumes, folhas caindo, gotas, pelo de longe, retratos parados). O jogo roda sempre a 30 quadros por segundo, com ou sem a Economia.', () => g.applyEco()),
       tg('telaLigada', 'sun', 'Manter a tela ligada', 'A tela não apaga sozinha.', 'Gasta um pouco mais de bateria.', () => g.wakeSync()),
@@ -1183,7 +1185,7 @@ export class UI {
     this.showModal(() => h('div', {}, h('div', { html: ILU.abertura() }), topoModal('Bem-vindo ao seu zoológico!', 'pata', 'animal'),
       h('p', { style: 'text-align:center;margin:6px 4px' }, 'Você é o gerente: constrói o parque, contrata a equipe e cuida dos animais. Um tutorial rápido vai mostrar cada passo com uma seta.'),
       t ? dica('folha', 'Modo Tranquilo ligado', h('div', { class: 'muted' }, 'Sem fugas e sem mortes por falta de cuidados.')) : null,
-      dica('lampada', 'Dica', h('div', { class: 'muted' }, 'Zebras e girafas aceitam cerca de ferro. Leões, elefantes e gorilas precisam de muro.')),
+      dica('lampada', 'Dica', h('div', { class: 'muted' }, 'Zebras e girafas aceitam cerca de ferro. Leões, tigres, elefantes e gorilas precisam de muro.')),
       h('button', { class: 'btn', style: 'width:100%;margin-top:6px;font-size:16px;padding:10px', onclick: () => this.closeModal() }, 'Vamos lá!')));
   }
   updateWorkBars() {

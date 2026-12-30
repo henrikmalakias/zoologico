@@ -120,9 +120,27 @@ const VOZ = {
     voz({ t: 1.2, dur: 0.35, f0: 190, f1: 140, formantes: [[500, 6, 1], [1000, 6, 0.5]], sopro: 0.25, peak: 0.25, out: o, ataque: 0.05, soltar: 0.3 });
     voz({ t: 1.62, dur: 0.4, f0: 170, f1: 120, formantes: [[480, 6, 1], [950, 6, 0.5]], sopro: 0.25, peak: 0.22, out: o, ataque: 0.05, soltar: 0.3 });
   },
+  // 1.8.7g
+  tigre(o) { // rugido curto e aberto, depois o bufo amigável ("prr-prr")
+    voz({ dur: 1.35, f0: 130, fm: [0.3, 215], f1: 85, formantes: [[720, 5, 1], [1250, 6, 0.85], [2600, 5, 0.35], [200, 3, 0.7]], am: 1, amF: 27, amD: 0.4, sopro: 0.25, peak: 0.45, out: o, ataque: 0.1, soltar: 0.5 });
+    for (let i = 0; i < 5; i++) noise({ t: 1.6 + i * 0.09, a: 0.01, d: 0.07, peak: 0.13, f: 520, f1: 380, q: 1.4, out: o });
+  },
+  panda(o) { // balido manso, parecido com o de um cabrito
+    for (let i = 0; i < 2; i++) voz({ t: i * 0.75, dur: 0.6, f0: 300 - i * 25, fm: [0.3, 345 - i * 25], f1: 255, formantes: [[620, 6, 1], [1350, 7, 0.7], [2500, 6, 0.25]], am: 1, amF: 13, amD: 0.4, sopro: 0.2, peak: 0.2, out: o, ataque: 0.05, soltar: 0.5 });
+  },
+  panda_vermelho(o) { // piados curtinhos
+    for (let i = 0; i < 6; i++) voz({ t: i * 0.15, dur: 0.11, f0: 880 + (i % 2) * 130, fm: [0.4, 1080 + (i % 2) * 130], f1: 820, formantes: [[1300, 7, 1], [2700, 8, 0.6]], sopro: 0.12, peak: 0.12, out: o, ataque: 0.015, soltar: 0.3 });
+  },
+  capivara(o) { // assobio fininho e estalos
+    for (let i = 0; i < 2; i++) voz({ t: i * 0.42, dur: 0.3, f0: 760, fm: [0.5, 1420], f1: 1180, formantes: [[1400, 8, 1], [2600, 8, 0.5]], sopro: 0.1, peak: 0.13, out: o, ataque: 0.03, soltar: 0.4 });
+    for (let i = 0; i < 6; i++) noise({ t: 0.95 + i * 0.07, a: 0.002, d: 0.03, peak: 0.12, f: 1900, q: 3, out: o });
+  },
+  suricato(o) { // latidinhos de aviso
+    for (let i = 0; i < 4; i++) voz({ t: i * 0.2, dur: 0.12, f0: 1050, fm: [0.25, 1350], f1: 780, formantes: [[1700, 7, 1], [3100, 7, 0.6]], sopro: 0.18, peak: 0.14, out: o, ataque: 0.012, soltar: 0.25 });
+  },
   tartaruga(o) { voz({ dur: 0.7, f0: 120, f1: 95, formantes: [[300, 5, 1], [650, 5, 0.5]], sopro: 0.4, peak: 0.12, out: o, ataque: 0.1 }); },
 };
-const DURA = { leao: 3.5, elefante: 2.2, zebra: 1.4, girafa: 1.4, macaco: 1.1, hipopotamo: 1.9, rinoceronte: 1.7, flamingo: 1.2, gorila: 2.2, tartaruga: 1 };
+const DURA = { leao: 3.5, elefante: 2.2, zebra: 1.4, girafa: 1.4, macaco: 1.1, hipopotamo: 1.9, rinoceronte: 1.7, flamingo: 1.2, gorila: 2.2, tartaruga: 1, tigre: 2.3, panda: 1.6, panda_vermelho: 1.1, capivara: 1.5, suricato: 1 };
 const vozBuf = {}, vozPend = {};
 function renderBuf(dur, fn) {
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC || !ctx) return Promise.resolve(null);

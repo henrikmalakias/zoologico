@@ -116,7 +116,7 @@ export function buildAnimal(kit, sp, male, S) {
   return root;
 }
 // pose do animal a partir do estado (1.7.2b); estado desconhecido cai em "parado", nunca trava
-const POSE = { sleep: 'deitado', tree_sleep: 'deitado', sedado: 'deitado', in_toca: 'deitado', descanso: 'deitado', poeira: 'rolar', pastar: 'pastar', eat: 'comer', drink: 'comer', filtrar: 'comer', umaperna: 'umaperna', descanso_pe: 'quieto', ameaca: 'encarar', investida: 'carga' };
+const POSE = { sleep: 'deitado', tree_sleep: 'deitado', sedado: 'deitado', in_toca: 'deitado', descanso: 'deitado', poeira: 'rolar', pastar: 'pastar', eat: 'comer', drink: 'comer', filtrar: 'comer', umaperna: 'umaperna', descanso_pe: 'quieto', vigia: 'normal', ameaca: 'encarar', investida: 'carga' };
 export const poseDe = a => POSE[a.st] || 'normal';
 export function animateAnimal(obj, a, dt, moving) {
   const u = obj.userData, d = u.d, pose = poseDe(a);

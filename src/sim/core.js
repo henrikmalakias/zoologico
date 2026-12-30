@@ -1,6 +1,7 @@
 import { content, APP_VERSION } from '../content/registry.js';
 import { NOMES, TRACOS_EQUIPE, TRACOS_GERENTE, BASE_PACK } from '../content/base.js';
-const BASE_SPECIES = BASE_PACK.species;
+// 1.8.7g: a meta "Coleção completa" continua valendo para as 10 primeiras espécies
+const DEZ = ['leao', 'zebra', 'elefante', 'girafa', 'macaco', 'hipopotamo', 'rinoceronte', 'flamingo', 'gorila', 'tartaruga'];
 import { clamp, rnd, pick, uid, log, hourOf } from './util.js';
 import { MAP, idx, rebuildOcc, tileToWorld, AREAS, isPathT } from './grid.js';
 import { updateAnimals, hourlyAnimals, dailyAnimals, habInfo } from './animals.js';
@@ -230,7 +231,7 @@ export const METAS = [
   { id: 'est3', nome: '3 estrelas', desc: 'Alcance 3 estrelas de reputação.', premio: 8000, ok: s => s.stats.rep.total >= 0.6 },
   { id: 'gestor', nome: 'Gestor de verdade', desc: 'Contrate um subgerente.', premio: 5000, ok: s => s.managers.length >= 1 },
   { id: 'cinco', nome: 'Os cinco', desc: 'Tenha leão, zebra, elefante, girafa e macaco.', premio: 15000, ok: s => ['leao', 'zebra', 'elefante', 'girafa', 'macaco'].every(sp => s.animals.some(a => a.sp === sp)) },
-  { id: 'colecao', nome: 'Coleção completa', desc: 'Tenha as 10 espécies do jogo base ao mesmo tempo.', premio: 40000, ok: s => Object.keys(BASE_SPECIES).every(sp => s.animals.some(a => a.sp === sp)) },
+  { id: 'colecao', nome: 'Coleção completa', desc: 'Tenha as 10 primeiras espécies ao mesmo tempo.', premio: 40000, ok: s => DEZ.every(sp => s.animals.some(a => a.sp === sp)) },
   { id: 'bem', nome: 'Bem-estar exemplar', desc: 'Bem-estar médio acima de 85% com 8 animais ou mais.', premio: 10000, ok: s => s.animals.length >= 8 && s.stats.rep.animais > 0.85 },
   { id: 'est5', nome: '5 estrelas', desc: 'Alcance 5 estrelas de reputação.', premio: 25000, ok: s => s.stats.rep.total >= 0.95 },
   // 1.8.7: progressão e gastos

@@ -1,4 +1,4 @@
-# Projeto Zoológico — v1.8.7f
+# Projeto Zoológico — v1.8.7g
 
 Jogo particular de gestão de zoológico 3D para celular (PWA offline). Three.js + JavaScript em módulos, empacotado com Vite.
 
@@ -186,6 +186,13 @@ Obs.: em modo "Teste" o Google pede para reautorizar a cada 7 dias; publicar o a
 - Save: SCHEMA 14 (migração 13 → 14: prédios com 85%, espécies que o zoo já tem ou que estão a caminho ficam liberadas, pontos de boas-vindas pelo tempo de jogo). Contrato de DLC: campos opcionais `libera` na espécie e `desgaste` no prédio.
 - Testes: `tests/v187.test.js` (roda sem o modo de teste); os testes antigos rodam com `ZOO_LIBERA=1` (todas as espécies liberadas). Navegador: `tests/v187_browser.py NOVO VELHO` e capturas `tests/v187_shots.py URL PREFIXO`.
 
+
+## Espécies novas (1.8.7g)
+- Escolhas do usuário: suricato (savana), capivara, panda-vermelho, panda-gigante e tigre (floresta); dificuldade média para liberar (4,2 a 4,7 estrelas, 100 a 180 de pesquisa, 130 a 280 de conservação, licença de R$ 50 a 100 mil) e preço médio (R$ 5.000, 6.500, 8.000, 28.000 e 25.000); gestos: sentinela, relaxar com passarinho, braços para cima, bambu + cambalhota + coçar as costas, afiar as garras. Protótipo aprovado antes.
+- Dados em `src/content/base.js`, só com campos do contrato de DLC (`velocidade`, `raio`, `calado`, `fezes`, `vida.gestacao/cresce`, `libera`, `plural`, `genero`) e três campos opcionais novos: `tocaGrupo` (`tocas.js`: 6 suricatos por toca, em 2 fileiras), `vigia` (`animals.js`: de dia um adulto do grupo fica no estado `vigia`) e `chanceFilhote` (`filhotes.js`: panda 0,5). As tabelas das 10 primeiras não mudaram; a meta "Coleção completa" continua com elas (`DEZ` em `core.js`).
+- Desenho em `src/render/bichos/novos.js` (variantes M, F, B); esqueletos em `tools/ossos-novos.mjs` → `src/content/modelos/<id>.json` (só `ossos`, `anim` e `estilo.escala`). `forma.js`: `mask` de uma forma pode ser função (listras falhadas do tigre). Peças de gesto num osso escondido (`ESCONDE` em `modelo.js`): `bambu` e `passaro`.
+- `anima.js`: `cot` (cotovelo para trás), `rabo` (cauda sobe ao sentar), gestos em pé (`DE_PE`), `cambalhota` (o corpo todo gira), sentinela contínuo no estado `vigia`. Correções da 1.8.7f: `volta` (a pata chega ao chão já na velocidade do chão), o passo usa a velocidade no tamanho do desenho (`/ esc` em `world.js`: filhotes e macaco), sola do macaco, flamingo dobra as pernas e come com a cabeça no chão.
+- Save 16. Testes: `tests/v187g.test.js` (aceita SEED), `tests/v187g_browser.py NOVO VELHO`, `tests/v187g_medir.py NOVO VELHO` (`TROCA=1` põe as novas no lugar de 5 antigas), capturas `tests/v187g_proto.py` e `tests/v187g_gestos.py`.
 
 ## Animais e equipe (1.8.7f)
 - Escolhas do usuário: animações vivas, gestos comuns, gesto da espécie e filhote brincando; diferenças entre indivíduos (tom, padrão, idoso grisalho, marquinhas); estados no corpo (sujo, doente, dormindo, grávida); 4 aparências por função; veículo de captura novo; juba com mechas finas; leão dourado; olhos da equipe um pouco menores; animação melhorada ao máximo. Subgerente continua fora do mapa.

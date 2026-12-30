@@ -1,7 +1,7 @@
 import { BASE_PACK, ZOOPEDIA as Z_BASE } from './base.js';
 import { DLC_PACKS, DLC_ZOOPEDIA } from './dlc/index.js';
 
-export const APP_VERSION = '1.8.7f';
+export const APP_VERSION = '1.8.7g';
 export const AVAILABLE_PACKS = { base: BASE_PACK, ...DLC_PACKS };
 export const ZOOPEDIA = { ...Z_BASE, ...DLC_ZOOPEDIA };
 
@@ -22,6 +22,16 @@ export const DLC_CATALOG = [ // estado: 'em_breve' até o pacote entrar em dlc/i
 ].map(d => ({ ...d, estado: AVAILABLE_PACKS[d.id] ? 'disponivel' : d.estado }));
 
 export const CHANGELOG = [
+  { versao: '1.8.7g', data: '29/12/2026', titulo: 'Versão 1.8.7g: 5 espécies novas', itens: [
+    'Suricato, capivara, panda-vermelho, panda-gigante e tigre chegam ao jogo, com macho, fêmea e filhote, retrato, voz e página na Zoopédia. O zoo pode ter até 15 espécies',
+    'Elas são as últimas da progressão: abrem nessa ordem em Metas > Espécies, depois do gorila, com estrelas, conservação, pesquisa e licença. As 10 primeiras continuam com os mesmos preços e requisitos',
+    'Suricato (savana): vive em grupo grande e dorme com até 5 companheiros na mesma toca. De dia, um deles fica sempre de sentinela, em pé',
+    'Capivara (floresta): passa boa parte do dia no lago e aceita vizinhos mansos. Quando relaxa, um passarinho pousa nas costas dela',
+    'Panda-vermelho (floresta): sobe e dorme nas árvores, por isso precisa de viveiro com tela. Fica em pé com os braços para cima para parecer maior',
+    'Panda-gigante (floresta): senta para comer bambu, dá cambalhota e se coça de um lado para o outro. Filhote de panda é raro',
+    'Tigre (floresta): entra no lago fundo, nada e afia as garras em pé. É o mais perigoso: precisa de muro e de toca',
+    'As patas de todos os animais escorregam menos ao tocar o chão, principalmente nos filhotes e no macaco, e o flamingo agora come com a cabeça no chão',
+    'O seu zoo continua igual: save sem mudança, com as espécies novas trancadas' ] },
   { versao: '1.8.7f', data: '26/12/2026', titulo: 'Versão 1.8.7f: animais e equipe novos', itens: [
     'Os 10 animais foram redesenhados do zero: corpo, cara, olhos, pelo, pele, juba, penas e casco. Machos, fêmeas e filhotes são diferentes entre si',
     'Cada animal é único: tom do pelo, listras e manchas próprias, pintinhas e orelha com cortezinho. O idoso fica grisalho',

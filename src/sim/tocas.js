@@ -18,12 +18,13 @@ export function ladoTiles(t, dir) {
 }
 // ponto do lado de fora da entrada, a "folga" metros da parede
 export function portaPonto(t, folga = 1) { const c = tocaCenter(t), [dx, dz] = DIRV[t.porta ?? ((t.dir + 2) % 4)]; return { x: c.x + dx * (TILE + folga), z: c.z + dz * (TILE + folga) }; }
-// quantos animais cabem: os bem grandes (raio >= 1,1 m) e os altos (girafa) ficam sozinhos; os demais dividem em dupla
-export function tocaVagas(s, sp) { const S = content(s).species[sp], r = S?.raio ?? RAIO_REF[sp] ?? 0.7; return r >= 1.1 || S?.alto ? 1 : 2; }
+// quantos animais cabem: os bem grandes (raio >= 1,1 m) e os altos (girafa) ficam sozinhos; os demais dividem em dupla (S.tocaGrupo muda isso: suricato, 6 por toca)
+export function tocaVagas(s, sp) { const S = content(s).species[sp], r = S?.raio ?? RAIO_REF[sp] ?? 0.7; if (S?.tocaGrupo) return S.tocaGrupo; return r >= 1.1 || S?.alto ? 1 : 2; }
 const RAIO_REF = { elefante: 1.4, hipopotamo: 1.2, rinoceronte: 1.2, girafa: 0.9 };
 // lugar de cada animal lá dentro (lado a lado, paralelos ao vidro)
 export function tocaLugar(t, slot, vagas) {
   const c = tocaCenter(t); if (vagas < 2) return c;
+  if (vagas > 2) { const [dx, dz] = DIRV[t.dir], n = Math.ceil(vagas / 2), k = ((slot % n) - (n - 1) / 2) * (2.3 / Math.max(1, n - 1)), f = slot < n ? 0.75 : -0.65; return { x: c.x - dz * k + dx * f, z: c.z + dx * k + dz * f }; } // 1.8.7g: grupo em 2 fileiras (suricato)
   const [dx, dz] = DIRV[t.dir], k = slot ? 0.85 : -0.85; return { x: c.x - dz * k, z: c.z + dx * k };
 }
 export const ocupantes = (s, t) => s.animals.filter(a => a.toca === t.id);

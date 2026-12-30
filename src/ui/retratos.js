@@ -23,7 +23,8 @@ export const COR_BIOMA = { savana: ['#ffe39a', '#f2c14e'], floresta: ['#cdeaa8',
 const corBioma = (C, S) => COR_BIOMA[S?.bioma] || ['#e8f1f3', '#9cc8cf'];
 // ajustes finos de enquadramento: [peso da cabeça no centro, raio (x distância cabeça–peito), giro (rad), altura]
 const ENQ = { zebra: { zoom: 1.25, desce: 0.12 }, girafa: { zoom: 1.5, desce: 0.12 }, flamingo: { zoom: 2.0, desce: 0.05, giro: 0.7 }, tartaruga: { zoom: 2.6, desce: 0.45, alto: 0.4 }, elefante: { zoom: 0.86, desce: 0.05, giro: 0.42 },
-  hipopotamo: { zoom: 1.5 }, rinoceronte: { zoom: 1.25 }, gorila: { zoom: 1.6, exp: 1.9 }, macaco: { zoom: 1.7, exp: 1.2 }, leao: { zoom: 1.6 } };
+  hipopotamo: { zoom: 1.5 }, rinoceronte: { zoom: 1.25 }, gorila: { zoom: 1.6, exp: 1.9 }, macaco: { zoom: 1.7, exp: 1.2 }, leao: { zoom: 1.6 },
+  tigre: { zoom: 1.4 }, panda: { zoom: 1.35 }, panda_vermelho: { zoom: 1.7 }, capivara: { zoom: 1.28, giro: 0.4 }, suricato: { zoom: 1.5, giro: 0.55 } };
 
 const urls = new Map();     // chave -> dataURL (pronto)
 const fila = [];            // retratos esperando foto

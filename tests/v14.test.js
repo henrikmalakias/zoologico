@@ -13,7 +13,7 @@ const NOVAS = ['hipopotamo', 'rinoceronte', 'flamingo', 'gorila', 'tartaruga'];
 
 // conteúdo
 let s = newGame(now); const C = content(s);
-ok(Object.keys(C.species).length === 10, '10 espécies no jogo base');
+ok(Object.keys(C.species).length >= 10, '10 espécies ou mais no jogo base');
 ok(Object.keys(C.species).every(k => ZOOPEDIA[k]?.cientifico && ZOOPEDIA[k].status && ZOOPEDIA[k].curiosidades.length >= 3), 'Zoopédia completa (nome científico, status, 3+ curiosidades)');
 for (const sp of NOVAS) {
   const spec = JSON.parse(readFileSync(`src/content/modelos/${sp}.json`, 'utf8'));

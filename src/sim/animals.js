@@ -389,6 +389,7 @@ function behave(s, a, h, S, ctx) {
     ['social', 0.25 + r() * 0.3 + (RT === 'social' ? 0.45 : 0)],
     ['bath', wet && day ? (W.modo === 'anfibio' ? 0.6 + r() * 0.4 : S.filtrador || a.sp === 'flamingo' ? 0.35 + r() * 0.3 : 0.3 + r() * 0.35 + a.thirst * 0.3) + (RT === 'banho' || RT === 'filtrar' ? 0.5 : 0) : 0],
     ['climb', trees.length && day ? 0.45 + r() * 0.45 : 0],
+    ['vigia', S.vigia && day && !sono && a.age >= adultoDe(S, a) && !a.inq && !s.animals.some(b => b !== a && b.hab === a.hab && b.sp === a.sp && b.st === 'vigia') ? 1.15 : 0], // 1.8.7g: sempre um de sentinela
     ['curioso', a.inq ? 1.6 : J === 'curioso' && gente && !a._curioso ? 0.55 + r() * 0.35 : 0], // 1.8.7c: inquieto fica rondando a cerca
   ];
   if (J) for (const o of opts) {
@@ -412,6 +413,7 @@ function behave(s, a, h, S, ctx) {
   else if (c === 'toca') { if (!mandarParaToca(s, a, h, tl)) { a.st = 'idle'; a.stT = 2; } }
   else if (c === 'pastar') { a.st = 'pastar_go'; go(s, h, a, randomInside(s, h, 0.6, a.sp, a)); if (!a.tgt) { a.st = 'pastar'; a.stT = 6 + r() * 6; } }
   else if (c === 'descanso') { a.st = ro.descanso === 'umaperna' ? 'umaperna' : ro.descanso === 'empe' ? 'descanso_pe' : 'descanso'; a.stT = 12 + r() * 14; a.stress = clamp(a.stress - 0.01); }
+  else if (c === 'vigia') { a.st = 'vigia'; a.stT = 14 + r() * 12; }
   else if (c === 'poeira') { a.st = 'poeira'; a.stT = 7 + r() * 5; }
   else if (c === 'climb') { goTree(s, a, h, trees, 'rest'); if (!a.tgt) { a.st = 'idle'; a.stT = 2; } }
   else if (c === 'eat') { a.st = 'eat_go'; go(s, h, a, ringPoint(s, a, h, habObstacles(s, h).find(o => o.feed)), true); }

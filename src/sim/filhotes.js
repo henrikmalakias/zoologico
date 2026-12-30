@@ -89,12 +89,12 @@ export function filhotesDia(s) {
       if (!permite(h)) continue;
       if (vagasGrupo(s, h, sp) <= 0) {
         h.avisoLotado ||= {};
-        if (!h.avisoLotado[sp]) { h.avisoLotado[sp] = 1; log(s, `🏠 O ${h.name} está lotado de ${S.nome.toLowerCase()}s: amplie o recinto ou doe um animal para nascerem filhotes.`, 'info'); }
+        if (!h.avisoLotado[sp]) { h.avisoLotado[sp] = 1; log(s, `🏠 O ${h.name} está lotado de ${(S.plural || S.nome + 's').toLowerCase()}: amplie o recinto ou doe um animal para nascerem filhotes.`, 'info'); }
         continue;
       }
       if (h.avisoLotado?.[sp]) delete h.avisoLotado[sp];
       const w = g.reduce((t, a) => t + a.welfare, 0) / g.length; if (w <= 0.7) continue;
-      if (rnd(s) < CHANCE * (0.5 + w * 0.5)) engravidar(s, femeas[Math.floor(rnd(s) * femeas.length)], machos[Math.floor(rnd(s) * machos.length)]);
+      if (rnd(s) < CHANCE * (S.chanceFilhote ?? 1) * (0.5 + w * 0.5)) engravidar(s, femeas[Math.floor(rnd(s) * femeas.length)], machos[Math.floor(rnd(s) * machos.length)]);
     }
   }
 }

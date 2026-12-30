@@ -7,7 +7,7 @@ const P4 = (J, k) => [J[k + '1'], J[k + '2'], J[k + '3']];
 // pata com dedos redondos; garras opcionais. s = tamanho (1 = leão)
 function patinha(F, o, P, s, k, { dedos = 4, garra = null, larg = 1, comp = 1 } = {}) {
   F.eli(o, add(P, [0, 0.044 * s, -0.012 * s]), [0.06 * s * larg, 0.044 * s, 0.078 * s * comp], { k: 0.03 * s, cor: k });
-  for (let i = 0; i < dedos; i++) { const d = (i / (dedos - 1) - 0.5) * 1.25, c = add(P, [d * 0.068 * s * larg, 0.028 * s, (0.062 * comp - Math.abs(d) * 0.026) * s]); F.eli(o, c, [0.021 * s * larg, 0.027 * s, 0.03 * s], { k: 0.008 * s, cor: k }); if (garra && !F.longe) F.tubo(o, [[add(c, [0, 0.004 * s, 0.02 * s]), 0.0075 * s], [add(c, [0, -0.006 * s, 0.043 * s]), 0.005 * s], [add(c, [0, -0.02 * s, 0.054 * s]), 0.001]], { n: 4, cor: garra, brilho: 0.2 }); }
+  for (let i = 0; i < dedos; i++) { const d = (i / (dedos - 1) - 0.5) * 1.25, c = add(P, [d * 0.068 * s * larg, 0.028 * s, (0.062 * comp - Math.abs(d) * 0.026) * s]); F.eli(o, c, [0.021 * s * larg, 0.027 * s, 0.03 * s], { k: 0.008 * s, cor: k }); if (garra && !F.longe) F.tubo(o, [[add(c, [0, 0.01 * s, 0.018 * s]), 0.0075 * s], [add(c, [0, 0.008 * s, 0.036 * s]), 0.005 * s], [add(c, [0, -0.002 * s, 0.047 * s]), 0.001]], { n: 4, cor: garra, brilho: 0.2 }); }
 }
 // orelha redonda (folha com frente e verso)
 const orelha = (F, hp, s, p, d, f, comp, meia, o) => F.folha('cabeca', hp(...p), hp.d(...d), hp.d(...f), comp * hp.s, t => meia * hp.s * Math.sqrt(Math.max(0, 1 - ((t - 0.42) / 0.6) ** 2)), { conca: 0.018 * hp.s, esp: 0.012 * hp.s, corte: s, ...o });
@@ -28,7 +28,7 @@ export function tigre(ossos, V, op) {
   const falha = (x, y, z) => passo(0.3, 0.5, ruido(x * 7 + 9, y * 5, z * 11)), uT = (x, y, z) => (z + (y - 0.9) * 0.14 * Math.max(-1, Math.min(1, z * 4))) / 0.094, mT = (x, y, z, nx, ny) => falha(x, y, z) * passo(-0.95, -0.25, ny) * passo(0.86, 0.7, z), uH = (x, y, z) => -5.2 + ((y - 0.74) - (z + 0.5) * 0.45) / 0.086, uF = (x, y, z) => 4.75 + (y - 0.86) / 0.088, mH = (x, y, z) => falha(x, y, z) * passo(0.3, 0.42, y), mF = (x, y, z) => falha(x, y, z) * 0.75 * passo(0.5, 0.66, y);
   const uC = (x, y, z) => { const [a, b, c] = dh(x, y, z); return Math.hypot(a, b + 0.01, (c - 0.2) * 0.8) / 0.036 + 0.15; }, mC = (x, y, z) => { const [a, b, c] = dh(x, y, z), testa = passo(0.084, 0.1, b) * passo(0.12, 0.08, c), bo = passo(0.082, 0.1, Math.abs(a)) * passo(0.085, 0.05, c) * passo(0.07, 0.03, b); return Math.max(testa, bo) * passo(0.18, 0.34, ruido(x * 22, y * 16, z * 22)); };
   const tr = { u: uT, mask: mT, sig: 0.05 };
-  F.grupo({ cel: 0.026, sig: 0.045, borda: 0.013, pinta, zonas: [{ cel: 0.0145, min: [-0.29, 0.87, 0.98], max: [0.29, 1.4, 1.56] }] });
+  F.grupo({ cel: 0.03, sig: 0.045, borda: 0.013, pinta, zonas: [{ cel: 0.016, min: [-0.29, 0.87, 0.98], max: [0.29, 1.4, 1.56] }] });
   F.eli('peito', [0, 0.885, 0.38], [0.205 * m, 0.285, 0.34], { k: 0.1, ...tr }); F.eli([['coluna', 0.3], ['barriga', 0.7]], [0, 0.89, -0.06], [0.192, 0.225, 0.45], { k: 0.12, ...tr }); F.eli('barriga', [0, 0.74, -0.06], [0.15, 0.125, 0.34], { k: 0.12, ...tr }); F.eli('quadril', [0, 0.905, -0.46], [0.185, 0.225, 0.27], { k: 0.1, ...tr });
   F.cap('peito', [0, 1.12, 0.42], [0, 1.06, 0], 0.056, 0.052, { k: 0.09, ...tr }); F.cap('quadril', [0, 1.06, 0], [0, 1.085, -0.45], 0.052, 0.066, { k: 0.09, ...tr }); F.cap('quadril', [0, 1.085, -0.45], [0, 0.99, -0.72], 0.066, 0.052, { k: 0.07, ...tr }); F.eli('peito', [0, 0.85, 0.63], [0.128 * m, 0.17, 0.12], { k: 0.09 });
   F.cap('pescoco', [0, 1.0, 0.55], lerp(J.pescoco, J.cabeca, 0.5), 0.185 * m, 0.158 * m, { k: 0.1, ...tr }); F.cap('pescoco2', lerp(J.pescoco, J.cabeca, 0.4), hp(0, 0, -0.05), 0.16 * m, 0.128, { k: 0.08, ...tr });
@@ -72,7 +72,7 @@ export function panda(ossos, V, op) {
   const faixa = (x, y, z) => { const q = z + (y - 0.75) * 0.12 + (ruido(x * 14, y * 14, z * 14) - 0.5) * 0.045; return passo(0.225, 0.245, q) * passo(0.475, 0.455, q); };
   const tronco = (x, y, z, nx, ny) => { const f = faixa(x, y, z); let c = v3.lerp(v3.lerp(C.base, C.dorso, passo(0.3, 0.95, ny) * 0.6), C.ventre, passo(0, -0.7, ny)); return v3.lerp(c, C.preto, f); };
   const O = [0, 0.905, 0.78], hp = moldura(O, 0.12, B ? 1.04 : M ? 1.2 : 1.14), R = hp.rot, dh = naCabeca(O, hp), tr = { pinta: tronco }, pinta = (c, x, y, z) => { if (z < 0.74) return c; return v3.lerp(c, C.preto, mancha(dh(x, y, z), [0.076, 0.022, 0.11], [0.036, 0.054, 0.09], 0.62, 0.16)); };
-  F.grupo({ cel: 0.029, sig: 0.05, borda: 0.012, pinta, zonas: [{ cel: 0.0155, min: [-0.32, 0.66, 0.68], max: [0.32, 1.24, 1.2] }] });
+  F.grupo({ cel: 0.0325, sig: 0.05, borda: 0.012, pinta, zonas: [{ cel: 0.0165, min: [-0.32, 0.66, 0.68], max: [0.32, 1.24, 1.2] }] });
   F.eli('peito', [0, 0.69, 0.27], [0.29 * m, 0.29, 0.3], { k: 0.13, ...tr }); F.eli([['coluna', 0.3], ['barriga', 0.7]], [0, 0.65, -0.06], [0.335 * m, 0.32, 0.36], { k: 0.14, ...tr }); F.eli('quadril', [0, 0.63, -0.36], [0.29 * m, 0.295, 0.29], { k: 0.13, ...tr }); F.eli('barriga', [0, 0.5, -0.05], [0.24, 0.18, 0.3], { k: 0.12, ...tr });
   F.eli('peito', [0, 0.86, 0.3], [0.17, 0.13, 0.17], { k: 0.12, ...tr }); F.cap('pescoco', [0, 0.77, 0.45], hp(0, -0.01, -0.06), 0.215, 0.17, { k: 0.1, pinta: tronco });
   F.lados((s, L) => {
@@ -102,7 +102,7 @@ export function panda_vermelho(ossos, V, op) {
   const O = [0, 0.482, 0.39], hp = moldura(O, 0.1, B ? 0.74 : M ? 0.82 : 0.78), R = hp.rot, dh = naCabeca(O, hp);
   const pinta = (c, x, y, z, nx, ny) => { if (z > 0.345 && y > 0.35) { const p = dh(x, y, z), [a, b, q] = p, A = Math.abs(a), w = Math.max(mancha(p, [0.06, 0.069, 0.06], [0.034, 0.021, 0.08], -0.4, 0.16), mancha(p, [0.1, -0.02, 0.03], [0.048, 0.058, 0.08], 0.25, 0.16), passo(0.1, 0.115, q) * passo(0.024, 0.008, b), passo(-0.05, -0.062, b)), lg = mancha(p, [0.058, -0.032, 0.09], [0.0165, 0.052, 0.07], 0.34, 0.2); return v3.lerp(v3.lerp(v3.lerp(c, C.base, 1), C.branco, w), C.lagrima, lg * passo(0.135, 0.12, q)); }
     let r = v3.lerp(c, C.dorso, passo(0.2, 0.95, ny) * 0.5 * passo(0.24, 0.32, y)); return v3.lerp(r, C.ventre, passo(-0.2, -0.55, ny) * passo(0.36, 0.32, y)); };
-  F.grupo({ cel: 0.0145, sig: 0.024, borda: 0.007, pinta, zonas: [{ cel: 0.0082, min: [-0.17, 0.34, 0.33], max: [0.17, 0.68, 0.62] }] });
+  F.grupo({ cel: 0.0168, sig: 0.024, borda: 0.007, pinta, zonas: [{ cel: 0.0092, min: [-0.17, 0.34, 0.33], max: [0.17, 0.68, 0.62] }] });
   F.eli('peito', [0, 0.35, 0.15], [0.112 * m, 0.118, 0.145], { k: 0.06 }); F.eli([['coluna', 0.3], ['barriga', 0.7]], [0, 0.345, -0.03], [0.116 * m, 0.114, 0.18], { k: 0.06 }); F.eli('quadril', [0, 0.335, -0.2], [0.112 * m, 0.118, 0.13], { k: 0.055 }); F.cap('pescoco', [0, 0.39, 0.22], hp(0, -0.015, -0.05), 0.09, 0.08, { k: 0.05 });
   F.lados((s, L) => {
     const [a, b, c] = P4(J, 'pernaF' + L), f = 'pernaF' + L; F.eli('peito', [s * 0.075, 0.32, 0.17], [0.045, 0.075, 0.055], { k: 0.04 }); F.cap(f + '1', a, b, 0.05, 0.041, { k: 0.03, cor: 'perna' }); F.cap(f + '2', b, c, 0.041, 0.037, { k: 0.02, cor: 'perna' }); patinha(F, f + '3', [c[0], 0, c[2] + 0.012], 0.66, 'perna', { garra: 'unha' });
@@ -129,7 +129,7 @@ export function capivara(ossos, V, op) {
   F.osso('barriga', 'coluna', [0, 0.49, -0.04]); F.osso('mandibula', 'cabeca', [0, 0.575, 0.75]);
   const pinta = (c, x, y, z, nx, ny) => { if (z > 0.66) return c; let r = v3.lerp(c, C.dorso, passo(0.1, 0.95, ny) * 0.55); r = v3.lerp(r, C.ventre, passo(-0.1, -0.7, ny) * 0.8 * passo(0.24, 0.32, y)); return v3.lerp(r, C.pata, passo(0.2, 0.09, y) * 0.9); };
   const hp = moldura([0, 0.705, 0.69], 0.2, B ? 0.98 : M ? 1.08 : 1.03), R = hp.rot;
-  F.grupo({ cel: 0.0235, sig: 0.04, borda: 0.012, pinta, zonas: [{ cel: 0.0135, min: [-0.2, 0.46, 0.58], max: [0.2, 0.93, 1.1] }] });
+  F.grupo({ cel: 0.027, sig: 0.04, borda: 0.012, pinta, zonas: [{ cel: 0.015, min: [-0.2, 0.46, 0.58], max: [0.2, 0.93, 1.1] }] });
   F.eli('peito', [0, 0.52, 0.28], [0.19 * m, 0.215, 0.26], { k: 0.09 }); F.eli([['coluna', 0.3], ['barriga', 0.7]], [0, 0.505, -0.05], [0.215 * m, 0.225, 0.34], { k: 0.1 }); F.eli('quadril', [0, 0.52, -0.36], [0.2 * m, 0.225, 0.25], { k: 0.09 }); F.eli('barriga', [0, 0.39, -0.03], [0.165, 0.12, 0.28], { k: 0.09 });
   F.cap('pescoco', [0, 0.57, 0.4], hp(0, -0.02, -0.06), 0.165, 0.128, { k: 0.09 }); F.eli('peito', [0, 0.46, 0.46], [0.12, 0.13, 0.1], { k: 0.08 });
   F.lados((s, L) => {
@@ -163,7 +163,7 @@ export function suricato(ossos, V, op) {
   const O = [0, 0.325, 0.283], hp = moldura(O, 0.16, B ? 0.47 : 0.46), R = hp.rot, dh = naCabeca(O, hp);
   const pinta = (c, x, y, z, nx, ny) => { if (z > 0.25 && y > 0.26) { const p = dh(x, y, z), [a, b, q] = p; let r = v3.lerp(C.base, C.rosto, Math.max(passo(0.0, 0.05, q), passo(0.0, -0.05, b))); r = v3.lerp(r, C.dorso, passo(0.05, 0.085, b) * passo(0.09, 0.03, q) * 0.8); return v3.lerp(v3.lerp(r, C.dorso, passo(0.15, 0.19, q) * 0.5), C.mancha, mancha(p, [0.058, 0.026, 0.07], [0.041, 0.036, 0.07], -0.35, 0.18)); } const r = v3.lerp(c, C.dorso, passo(0.1, 0.95, ny) * 0.55); return v3.lerp(r, C.ventre, passo(0.0, -0.6, ny) * passo(0.12, 0.17, y)); };
   const tr = { u: (x, y, z) => z / 0.034, mask: (x, y, z, nx, ny) => passo(0.06, -0.03, z) * passo(-0.1, 0.4, ny) * 0.55 };
-  F.grupo({ cel: 0.0095, sig: 0.016, borda: 0.005, pinta, zonas: [{ cel: 0.0052, min: [-0.095, 0.24, 0.235], max: [0.095, 0.43, 0.42] }] });
+  F.grupo({ cel: 0.0108, sig: 0.016, borda: 0.005, pinta, zonas: [{ cel: 0.0056, min: [-0.095, 0.24, 0.235], max: [0.095, 0.43, 0.42] }] });
   F.eli('peito', [0, 0.232, 0.115], [0.056 * m, 0.062, 0.09], { k: 0.035, ...tr }); F.eli([['coluna', 0.3], ['barriga', 0.7]], [0, 0.222, -0.02], [0.058 * m, 0.06, 0.12], { k: 0.035, ...tr }); F.eli('quadril', [0, 0.22, -0.145], [0.06 * m, 0.064, 0.08], { k: 0.03, ...tr }); F.cap('pescoco', [0, 0.25, 0.165], hp(0, -0.01, -0.05), 0.046, 0.04, { k: 0.03 });
   F.lados((s, L) => {
     const [a, b, c] = P4(J, 'pernaF' + L), f = 'pernaF' + L; F.eli('peito', [s * 0.043, 0.21, 0.14], [0.023, 0.042, 0.03], { k: 0.02 }); F.cap(f + '1', a, b, 0.023, 0.017, { k: 0.015 }); F.cap(f + '2', b, c, 0.0165, 0.0135, { k: 0.01 }); patinha(F, f + '3', [c[0], 0, c[2] + 0.01], 0.3, 'pata', { garra: 'unha' });

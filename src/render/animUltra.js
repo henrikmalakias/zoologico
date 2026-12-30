@@ -32,7 +32,8 @@ export const G = {
   ambl: { seq: 'passo', duty: 0.56, amp: 0.32, dobra: 0.65, bob: 0.02, roll: 0.035, nod: [2, 0.04], flex: 0 }, // elefante "corre" sem tirar as 4 do chão
   galope: { seq: 'transverso', duty: 0.33, amp: 0.5, dobra: 1.45, bob: 0.06, roll: 0.006, nod: [1, 0.12], flex: 0.05, pitch: 0.07 },
   galopeGirafa: { seq: 'salto', duty: 0.38, amp: 0.42, dobra: 1.2, bob: 0.04, roll: 0.01, nod: [1, 0.28], flex: 0.03, pitch: 0.06 },
-  galopeFelino: { seq: 'rotativo', duty: 0.3, amp: 0.62, dobra: 1.5, bob: 0.07, roll: 0.004, nod: [1, 0.04], flex: 0.16, pitch: 0.08 },
+  galopeFelino: { seq: 'rotativo', duty: 0.33, amp: 0.57, dobra: 1.5, bob: 0.07, roll: 0.004, nod: [1, 0.04], flex: 0.16, pitch: 0.08 },
+  galopeTigre: { seq: 'rotativo', duty: 0.35, amp: 0.52, dobra: 1.4, bob: 0.055, roll: 0.004, nod: [1, 0.04], flex: 0.11, pitch: 0.06 }, // 1.8.7g: mais pesado que o do leão
   galopePesado: { seq: 'transverso', duty: 0.38, amp: 0.38, dobra: 0.7, bob: 0.05, roll: 0.015, nod: [1, 0.06], flex: 0.03, pitch: 0.05 },
   salto: { seq: 'salto', duty: 0.32, amp: 0.55, dobra: 1.3, bob: 0.06, roll: 0.005, nod: [1, 0.05], flex: 0.12, pitch: 0.07 },
   nos: { seq: 'passo', duty: 0.66, amp: 0.34, dobra: 0.9, bob: 0.02, roll: 0.03, nod: [2, 0.03], flex: 0 }, // gorila nos nós dos dedos
@@ -51,7 +52,7 @@ export const SP = {
   macaco: { g: ['passo', 'salto', 'salto'], peso: 0.06, casco: 0.3 },
   tartaruga: { g: ['tartaruga', 'tartaruga', 'tartaruga'], peso: 0.04, casco: 0.2, jarrete: 0.3 },
   // 1.8.7g
-  tigre: { g: ['passo', 'trote', 'galopeFelino'], peso: 0.1, casco: 0.6, baixa: 0.14 },
+  tigre: { g: ['passo', 'trote', 'galopeTigre'], peso: 0.1, casco: 0.6, baixa: 0.14 },
   panda: { g: ['passoPesado', 'trotePesado', 'galopePesado'], peso: 0.1, casco: 0.3, jarrete: 0.5, boleto: 0.45 },
   panda_vermelho: { g: ['passo', 'salto', 'salto'], peso: 0.06, casco: 0.3 },
   capivara: { g: ['passo', 'trote', 'galopePesado'], peso: 0.08, casco: 0.4, jarrete: 0.6, boleto: 0.6 },

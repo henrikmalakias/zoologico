@@ -3,7 +3,7 @@ import * as THREE from 'three'; import { readFileSync } from 'node:fs';
 import { gerar } from '../src/render/bichos/index.js'; import { molde, copia, usaPerto } from '../src/render/bichos/modelo.js'; import { animaBicho } from '../src/render/bichos/anima.js'; import { animaPessoa } from '../src/render/bichos/pessoa.js';
 const cache = {}; export const modelo = (id, v) => cache[id + v] ||= (() => { const sd = JSON.parse(readFileSync(new URL(`../src/content/modelos/${id}.json`, import.meta.url))); return { sd, T: molde(gerar(id, v, sd.ultra.ossos, true)) }; })();
 // pontos da sola: vértices presos à última junta mais baixos em repouso
-function sola(o, nome) { const m = o.userData.sdf.mesh, g = m.geometry, k = m.skeleton.bones.findIndex(b => b.name === nome), P = g.attributes.position, S = g.attributes.skinIndex, W = g.attributes.skinWeight, L = []; let mn = 9; for (let i = 0; i < P.count; i++) for (let j = 0; j < 4; j++) if (S.getComponent(i, j) === k && W.getComponent(i, j) > 0.9) { L.push(i); mn = Math.min(mn, P.getY(i)); } return L.filter(i => P.getY(i) < mn + 0.02).slice(0, 40); }
+function sola(o, nome) { const m = o.userData.sdf.mesh, g = m.geometry, k = m.skeleton.bones.findIndex(b => b.name === nome), P = g.attributes.position, S = g.attributes.skinIndex, W = g.attributes.skinWeight, L = []; let mn = 9; for (let i = 0; i < P.count; i++) for (let j = 0; j < 4; j++) if (S.getComponent(i, j) === k && W.getComponent(i, j) > 0.9) { L.push(i); mn = Math.min(mn, P.getY(i)); } return L.filter(i => P.getY(i) < mn + 0.02).sort((a, b) => P.getY(a) - P.getY(b)).slice(0, 60); } // 1.8.7g: as mais baixas primeiro (patas pequenas)
 const usaP = o => (usaPerto(o, true), o);
 export function mede(id, vr, v, base, est = {}, seg = 4) {
   const { sd, T } = modelo(id, vr), o = usaP(copia(T, true)), pes = id === 'humano' ? ['peE', 'peD'] : sd.tipo === 'ave' ? ['pernaE3', 'pernaD3'] : ['pernaFE3', 'pernaFD3', 'pernaTE3', 'pernaTD3'], S = pes.map(n => sola(o, n)), m = o.userData.sdf.mesh, dt = 1 / 30, a = { id: 5, sp: id, st: 'idle', sex: 'F', ...est }, q = new THREE.Vector3(), ant = pes.map(() => null); let esc = 0, n = 0, fundo = 0, alto = 0, nan = false, z = 0;
@@ -13,7 +13,7 @@ export function mede(id, vr, v, base, est = {}, seg = 4) {
   return { escorrega: n ? esc / n / dt : 0, relativo: n && v ? esc / n / dt / v : 0, fundo, alto, apoio: n, nan, o };
 }
 if (process.argv[1]?.endsWith('v187f_passo.mjs')) {
-  const B = { leao: 1.6, zebra: 1.5, elefante: 1.1, girafa: 1.3, macaco: 1.4, hipopotamo: 0.9, rinoceronte: 1.1, gorila: 1.1, tartaruga: 0.25, flamingo: 0.8 };
+  const B = { leao: 1.6, zebra: 1.5, elefante: 1.1, girafa: 1.3, macaco: 1.4, hipopotamo: 0.9, rinoceronte: 1.1, gorila: 1.1, tartaruga: 0.25, flamingo: 0.8, tigre: 1.5, panda: 0.8, panda_vermelho: 0.75, capivara: 1.0, suricato: 0.71 };
   for (const [id, b] of Object.entries(B)) for (const [n, k] of [['passo', 0.8], ['trote', 1.1], ['galope', 2.2]]) for (const v of n === 'passo' ? ['F', 'B'] : ['F']) { const r = mede(id, v, b * k, b); console.log(id.padEnd(12), v, n.padEnd(7), 'escorrega', (r.relativo * 100).toFixed(1) + '%', 'fundo', (r.fundo * 100).toFixed(1) + 'cm', 'apoio', r.apoio, r.nan ? 'NaN' : ''); }
   for (const v of [0.9, 1.6, 3.4]) { const r = mede('humano', 'tratador0', v, 1.65); console.log('humano', v, 'escorrega', (r.relativo * 100).toFixed(1) + '%', 'fundo', (r.fundo * 100).toFixed(1) + 'cm', r.nan ? 'NaN' : ''); }
 }

@@ -9,7 +9,7 @@ function geometria(m) {
 }
 // sola de cada pata em repouso: [calcanhar, ponta, altura] em relação à última junta (a animação apoia nesses pontos)
 function solas(m) {
-  const R = {}, P = m.position; m.ossos.forEach((b, k) => { if (!/^perna.*3$|^pe[ED]$/.test(b.nome)) return; const L = []; let mn = 9; for (let i = 0; i < m.vertices; i++) for (let j = 0; j < 4; j++) if (m.skinIndex[i * 4 + j] === k && m.skinWeight[i * 4 + j] > 0.7) { L.push(i); mn = Math.min(mn, P[i * 3 + 1]); }
+  const R = {}, P = m.position; m.ossos.forEach((b, k) => { if (!/^perna.*3$|^pe[ED]$/.test(b.nome)) return; const L = []; let mn = 9; for (let i = 0; i < m.vertices; i++) for (let j = 0; j < 4; j++) if (m.skinIndex[i * 4 + j] === k && m.skinWeight[i * 4 + j] > 0.7) L.push(i); if (L.length) mn = L.map(i => P[i * 3 + 1]).sort((x, y) => x - y)[L.length > 6 ? 1 : 0]; /* 1.8.7g: ignora o ponto solto mais baixo (mão do macaco) */
     let a = 9, c = -9; for (const i of L) if (P[i * 3 + 1] < mn + 0.012) { a = Math.min(a, P[i * 3 + 2]); c = Math.max(c, P[i * 3 + 2]); } if (L.length) R[b.nome] = [a - b.pos[2], c - b.pos[2], mn]; }); return R;
 }
 export function molde(par) { // par = { perto, longe, jeito }
